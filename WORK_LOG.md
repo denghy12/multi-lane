@@ -1,3 +1,7 @@
+## 2026-11-29 原生 Selector 注意力与全 TRAIN 迁移
+
+已授权首轮三步，seed1 两来源八阶段同批 Val/Test。90% 留出原图拟合共用、人数/可靠脸、额外第十层原生注意力或最后 CLS/patch；共用初始为零、辅助分数范围 [-0.50,0.25]。独立实验分支 codex/d9-attention-transfer，结果 output/d9_attention_transfer/seed1，日志 logs/d9_attention_transfer/seed1。五折重训是条件性的后续实验。
+
 ## 2026-11-28 14:59 GPU0单卡加速正式接续已启动
 
 补充归档：393份预检、测速和启动记录已同步本地根目录output/logs；归档acceleration_artifacts_20261128.tar.gz（114804396字节），SHA256 448c02d8a31c6cf8c382b1cbcca2d1a3559a43f015a259bd436e225f5d47e26c，校验通过。正式仍运行，当前同步不是完整正式结果。15:02后服务器其他GPU出现新的占用，已再次核对本实验协调器及存活worker的CUDA_VISIBLE_DEVICES均为0；先前6.66GiB/68–98%是启动15秒观测，不代表后续含外部作业的整卡总量。
