@@ -237,7 +237,7 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
     direction_centers = []
     for start in range(0, count, config['micro_batch_size']):
         stop = start + config['micro_batch_size']
-        piece = {k: value[start:stop].cuda(non_blocking=True) for k, value in images.items()}
+        piece = {k: (value[start:stop] if value.is_cuda else value[start:stop].cuda(non_blocking=True)) for k, value in images.items()}
         target = labels[start:stop].cuda(non_blocking=True).float()
         with torch.autocast('cuda', dtype=dtype) if precision != 'fp32' else nullcontext():
             outputs = model(piece, sample_branch_only=True) if config['mode'] in SAMPLE_MODES else model(piece)
@@ -302,7 +302,7 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
     return totals.tolist(), weight_sum.tolist(), count, valid_count, reliable_count, gate_norm
 
 
-def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None):
+def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None, batch_cache=None):
     classes = task_indices(task)
     seed = config['seed'] + task * 10_000 + epoch
     generator = torch.Generator().manual_seed(seed)
@@ -316,8 +316,13 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
         requested = len(indices) + cfg['smoke_extra_examples'] if config['smoke'] else cfg['tasks'][str(task)]['examples']
         sampler = EqualUpdateSampler(len(indices), requested, config['batch_size'], generator,
                                      config['seed'] + task*10_000, epoch)
-    loader = DataLoader(data, batch_size=config['batch_size'], shuffle=sampler is None, sampler=sampler, generator=generator,
-                        num_workers=config['workers'], pin_memory=True, worker_init_fn=single_thread_worker, **kwargs)
+    if batch_cache is None:
+        loader = DataLoader(data, batch_size=config['batch_size'], shuffle=sampler is None, sampler=sampler, generator=generator,
+                            num_workers=config['workers'], pin_memory=True, worker_init_fn=single_thread_worker, **kwargs)
+    else:
+        if visits is None or sampler is not None or gate_opts or fill_inputs:
+            raise ValueError('Batch cache requires the protected single-trajectory protocol')
+        loader = batch_cache.epoch(epoch)
     model.train()
     torch.cuda.reset_peak_memory_stats()
     start_time = time.monotonic()

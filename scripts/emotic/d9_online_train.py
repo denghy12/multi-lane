@@ -33,7 +33,7 @@ def compare_branches(state,reference):
     return count
 
 
-def train(phase,placement,root):
+def train(phase,placement,root,limit=None):
     smoke=phase=='smoke'
     torch.set_num_threads(2)
     torch.use_deterministic_algorithms(True)
@@ -83,10 +83,21 @@ def train(phase,placement,root):
                     o.load_state_dict(state['online_optimizers'][m])
                 restore_rng(state['rng'])
             del state
+        cache=None
+        if os.environ.get('D9_GPU_PREFETCH')=='1' and len(history)<cfg['epochs']:
+            if placement!='split':
+                raise ValueError('Three-device prefetch requires split placement')
+            from multi_lane.track_a.online_batch_cache import BatchCache
+            from multi_lane.track_a.runner import LabelView
+            cache=BatchCache(LabelView(source,indices,classes,include_sample_id=True),t,len(history)+1,
+                             cfg['epochs'],cfg['seed'],cfg['batch_size'])
         for epoch in range(len(history)+1,cfg['epochs']+1):
             visits.start_epoch()
-            row=train_epoch(model,source,indices,t,epoch,cfg,primary,adapters,opt,{},visits=visits)
+            row=train_epoch(model,source,indices,t,epoch,cfg,primary,adapters,opt,{},visits=visits,batch_cache=cache)
             row['online']=visits.report(epoch)
+            if cache:
+                row['cache']=dict(slots=cache.slots,peak_ready=cache.peak,ready=len(cache.ready),
+                                  reserved_mib=[torch.cuda.memory_reserved(i)/2**20 for i in range(3)])
             history.append(row)
             sched.step()
             state=dict(config=cfg,task=t,history=history,rng=rng_state(),first_groups=visits.order,**snapshot(model))
@@ -94,7 +105,18 @@ def train(phase,placement,root):
                                     online_optimizers={m:o.state_dict() for m,o in visits.opt.items()}))
             write(root/'progress.json',row)
             print(t,epoch,'seconds',round(row['seconds'],2),'branch updates',row['updates'],row['online']['updates'],flush=True)
+            if limit is not None:
+                limit-=1
+                if limit==0:
+                    if cache:
+                        cache.close()
+                    visits.pool.shutdown()
+                    return
         state=dict(config=cfg,task=t,history=history,rng=rng_state(),first_groups=visits.order,**snapshot(model))
+        if cache:
+            cache.close()
+            del cache
+            torch.cuda.empty_cache()
         if not smoke:
             expected=torch.load(REFERENCE/'compact_checkpoints'/f'task{t}.pth',map_location='cpu')
             state['exact_branch_tensors']=compare_branches(state,expected)
@@ -114,10 +136,13 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('phase',choices=('smoke','formal'))
     p.add_argument('--placement',choices=('single','split'),required=True)
+    p.add_argument('--audit-epochs',type=int,choices=range(1,5))
     args=p.parse_args()
     root=OUT/(('smoke_'+args.placement) if args.phase=='smoke' else 'formal')
+    if args.audit_epochs:
+        root=OUT/'prefetch_audit'
     root.mkdir(parents=True,exist_ok=True)
     os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG',':4096:8')
     with (root/'.train.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        train(args.phase,args.placement,root)
+        train(args.phase,args.placement,root,args.audit_epochs)
