@@ -10,6 +10,7 @@ exec 9>"$out/.pipeline.lock"
 flock -n 9
 exec >>"$logs/pipeline.log" 2>&1
 trap 'echo $? > "$out/pipeline_exit.status"' EXIT
+echo running > "$out/pipeline_exit.status"
 echo "start $(date -Is) $(git rev-parse HEAD)"
 python -m unittest discover -s tests -p test_d9_delayed_pair.py -v
 python -m unittest discover -s tests -p test_d9_gpu_batch_cache.py -v

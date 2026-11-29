@@ -58,7 +58,7 @@ def teach(rule, data, cfg, task):
     rows = [[] for _ in keys]
     for i, owner in enumerate(owners.tolist()):
         rows[owner].append(i)
-    counts = torch.bincount(owners)
+    counts = torch.tensor([len(group) for group in rows], device=z.device)
     # The supervised quantity is mean BCE per original image, averaging its eligible people and classes.
     def loss(scores, people, group_count):
         w = masked_weights(scores.expand(len(people),3), face[people])
