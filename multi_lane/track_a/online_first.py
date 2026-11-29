@@ -37,8 +37,8 @@ class OnlineRule(nn.Module):
         return torch.cat((aux.new_ones((len(aux),1)),aux),1), adjustment
 
 
-def make_heads(sizes):
-    return nn.ModuleList([nn.ModuleDict({m:OnlineRule(m=='attention') for m in NAMES}) for _ in sizes])
+def make_heads(sizes, names=None):
+    return nn.ModuleList([nn.ModuleDict({m:OnlineRule(m=='attention') for m in (names or NAMES)}) for _ in sizes])
 
 
 class ParallelViews:

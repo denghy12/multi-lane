@@ -15,8 +15,9 @@ MIB = 1024**2
 
 
 class EpochLane(IterableDataset):
-    def __init__(self, data, epochs, seed_offset, size, start):
+    def __init__(self, data, epochs, seed_offset, size, start, row_maps=None):
         self.data, self.epochs = data, epochs
+        self.row_maps = row_maps or {}
         self.seed_offset, self.size, self.start = seed_offset, size, start
 
     def __iter__(self):
@@ -31,6 +32,9 @@ class EpochLane(IterableDataset):
             torch.manual_seed(base+worker.id)
             np.random.seed(_generate_state(base,worker.id))
             order = torch.randperm(len(self.data),generator=g).tolist()
+            if epoch in self.row_maps:
+                mapping = self.row_maps[epoch]
+                order = [mapping.get(i, i) for i in order]
             steps = math.ceil(len(order)/self.size)
             for step in range(worker.id, steps + steps%2, 2):
                 if step == steps:
@@ -45,7 +49,7 @@ def unchanged(item):
 
 
 class BatchCache:
-    def __init__(self, data, task, start, end, seed, batch_size):
+    def __init__(self, data, task, start, end, seed, batch_size, row_maps=None):
         self.start = start
         self.steps = math.ceil(len(data)/batch_size)
         self.cv = threading.Condition()
@@ -66,7 +70,7 @@ class BatchCache:
         self.pool = ThreadPoolExecutor(max_workers=lane_count)
         self.jobs = []
         for lane in range(lane_count):
-            dataset = EpochLane(data,range(start+lane,end+1,lane_count),seed+10000*task,batch_size,start)
+            dataset = EpochLane(data,range(start+lane,end+1,lane_count),seed+10000*task,batch_size,start,row_maps)
             loader = DataLoader(dataset,batch_size=None,num_workers=2,prefetch_factor=1,pin_memory=True,
                                 multiprocessing_context='forkserver',collate_fn=unchanged,
                                 generator=torch.Generator().manual_seed(lane+71))

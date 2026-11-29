@@ -1,3 +1,7 @@
+## 2026-11-29 延后原图的见前和见后融合实验
+
+全 TRAIN，一套 CLIP 初始化三路，task0–7，每任务30轮，seed1，每批64。每个任务按原图总数下取整10%，从以前任务未训练的原图固定哈希排序选择。第1–5轮用其他合法人物替代入选人物；第6–10轮逐对补回。核验每轮真正输入的人物次数，每人30次，原分支每轮更新数相同。第6轮和第11轮开始前在同一批延后原图上用确定性裁剪各读取一次本任务原 logits，按原图均衡BCE从零学习两个共用分数，Adam 0.02，300步，32原图/步（末批按实），参数均方惩罚0.001。两次优化共用人物与标签、Face掩码和分组顺序；Full分数固定1，辅助范围−0.50至+0.25。模型和融合规则随任务共同保存。两次观察间三路也训练其他图，时间与接触样本共同变化。各任务Validation和Test比较同模型固定、未经学习起始、见前和见后，记录按图BCE、逐类AP与八阶段mAP。Validation在两种学习方法中按八阶段平均和最终mAP封存，然后开Test。输出 output/d9_delayed_pair/seed1，日志 logs/d9_delayed_pair/seed1，入口 bash scripts/emotic/run_d9_delayed_pair.sh。
+
 ## 2026-11-29 正式训练已在 GPU 0、1、2 启用按视图预取
 
 正式八阶段训练由新工作树 multi-lane-main-d9-online-gpu-cache 的 ml_d9_online_cache_20261129 接续，后续按原协议锁定 Validation 并评估八阶段 Test。必要时从该工作树运行 D9_GPU_PREFETCH=1 bash scripts/emotic/run_d9_online_first.sh resume。各任务按实际剩余批次缓存。

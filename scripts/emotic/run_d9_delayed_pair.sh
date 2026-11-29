@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+export PATH=/opt/conda/envs/ddp/bin:$PATH CUBLAS_WORKSPACE_CONFIG=:4096:8 PYTHONHASHSEED=1
+export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
+out=output/d9_delayed_pair/seed1
+logs=logs/d9_delayed_pair/seed1
+mkdir -p "$out" "$logs"
+exec 9>"$out/.pipeline.lock"
+flock -n 9
+exec >>"$logs/pipeline.log" 2>&1
+trap 'echo $? > "$out/pipeline_exit.status"' EXIT
+echo "start $(date -Is) $(git rev-parse HEAD)"
+python -m unittest discover -s tests -p test_d9_delayed_pair.py -v
+python -m unittest discover -s tests -p test_d9_gpu_batch_cache.py -v
+for run in smoke formal; do
+    if [[ $run == smoke ]]; then tasks=2; else tasks=8; fi
+    if [[ -f "$out/$run/complete.json" ]]; then continue; fi
+    echo "$run $(date -Is)"
+    if [[ ! -f "$out/$run/training_complete.json" ]]; then
+        CUDA_VISIBLE_DEVICES=0,1,2 python -u -m scripts.emotic.d9_delayed_train "$run" >>"$logs/${run}_train.log" 2>&1
+    fi
+    for split in val test; do
+        pids=()
+        for ((t=0;t<tasks;t++)); do
+            CUDA_VISIBLE_DEVICES=$t python -u -m scripts.emotic.d9_delayed_eval "$run" "$split" --task "$t" >"$logs/${run}_${split}_$t.log" 2>&1 &
+            pids+=($!)
+        done
+        failed=0
+        for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+        [[ $failed == 0 ]]
+        python -m scripts.emotic.d9_delayed_eval "$run" "$split"
+    done
+done
+echo "complete $(date -Is)"

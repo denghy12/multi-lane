@@ -58,7 +58,7 @@ def make_model(config, device='cuda'):
         model = D9RelationFusion(branches, config['mode'], config.get('fill_table_readouts', ()))
     if config.get('online_first'):
         from multi_lane.track_a.online_first import make_heads
-        model.online_heads = make_heads(model.task_sizes)
+        model.online_heads = make_heads(model.task_sizes, config.get('online_rules'))
     return model.to(device)
 
 
@@ -302,12 +302,12 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
     return totals.tolist(), weight_sum.tolist(), count, valid_count, reliable_count, gate_norm
 
 
-def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None, batch_cache=None):
+def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None, batch_cache=None, count_ids=None):
     classes = task_indices(task)
     seed = config['seed'] + task * 10_000 + epoch
     generator = torch.Generator().manual_seed(seed)
     set_seed(seed, tf32=True)
-    data = LabelView(source, indices, classes, include_sample_id=visits is not None)
+    data = LabelView(source, indices, classes, include_sample_id=visits is not None or count_ids is not None)
     kwargs = {'prefetch_factor': 1} if config['workers'] else {}
     sampler = None
     if 'equal_updates' in config:
@@ -320,7 +320,7 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
         loader = DataLoader(data, batch_size=config['batch_size'], shuffle=sampler is None, sampler=sampler, generator=generator,
                             num_workers=config['workers'], pin_memory=True, worker_init_fn=single_thread_worker, **kwargs)
     else:
-        if visits is None or sampler is not None or gate_opts or fill_inputs:
+        if (visits is None and count_ids is None) or sampler is not None or gate_opts or fill_inputs:
             raise ValueError('Batch cache requires the protected single-trajectory protocol')
         loader = batch_cache.epoch(epoch)
     model.train()
@@ -345,6 +345,10 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
                                        len(loader), config, fill_inputs[2])
     for batch_index, batch in enumerate(loader):
         online_logits = [] if visits is not None else None
+        if count_ids is not None:
+            images, target, person_ids = batch
+            count_ids.update(person_ids)
+            batch = (images, target)
         if visits is not None:
             images, target, person_ids = batch
             batch = (images, target)
