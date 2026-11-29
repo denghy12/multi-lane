@@ -49,7 +49,7 @@ def unchanged(item):
 
 
 class BatchCache:
-    def __init__(self, data, task, start, end, seed, batch_size, row_maps=None):
+    def __init__(self, data, task, start, end, seed, batch_size, row_maps=None, max_lanes=4):
         self.start = start
         self.steps = math.ceil(len(data)/batch_size)
         self.cv = threading.Condition()
@@ -66,7 +66,7 @@ class BatchCache:
         if self.slots < 1:
             raise RuntimeError('Insufficient GPU memory even for one prefetched batch')
         self.buffers = {}
-        lane_count = min(4,end-start+1)
+        lane_count = min(max_lanes,end-start+1)
         self.pool = ThreadPoolExecutor(max_workers=lane_count)
         self.jobs = []
         for lane in range(lane_count):

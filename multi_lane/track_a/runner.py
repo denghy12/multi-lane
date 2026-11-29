@@ -44,6 +44,12 @@ CLASS_ORDER: Tuple[str, ...] = (
     "Sympathy", "Yearning",
 )
 TASK_SIZES: Tuple[int, ...] = (5, 3, 3, 3, 3, 3, 3, 3)
+TASK_PROTOCOLS = {
+    "b5c3": TASK_SIZES,
+    "b10c4": (10, 4, 4, 4, 4),
+    "b4c2": (4,) + (2,) * 11,
+    "joint26": (26,),
+}
 PROTOCOL_ID = "emotic_b5c3_v0.1"
 METHOD_NAME = "MULTI-LANE"
 TRACK = "A"
@@ -59,13 +65,29 @@ CLIP_IMAGE_STD: Tuple[float, ...] = (
 )
 
 
-def task_indices(task_id: int) -> Tuple[int, ...]:
-    start = sum(TASK_SIZES[:task_id])
-    return tuple(range(start, start + TASK_SIZES[task_id]))
+def task_indices(task_id: int, task_sizes: Sequence[int] = TASK_SIZES) -> Tuple[int, ...]:
+    start = sum(task_sizes[:task_id])
+    return tuple(range(start, start + task_sizes[task_id]))
 
 
-def seen_indices(task_id: int) -> Tuple[int, ...]:
-    return tuple(range(sum(TASK_SIZES[: task_id + 1])))
+def seen_indices(task_id: int, task_sizes: Sequence[int] = TASK_SIZES) -> Tuple[int, ...]:
+    return tuple(range(sum(task_sizes[: task_id + 1])))
+
+
+def config_task_sizes(config: dict) -> Tuple[int, ...]:
+    """Resolve and check the schedule stored with an archived R1 run."""
+    sizes = tuple(config.get("task_sizes", TASK_SIZES))
+    protocols = [name for name, schedule in TASK_PROTOCOLS.items() if sizes == schedule]
+    if len(protocols) != 1:
+        raise ValueError(f"Unknown EMOTIC task schedule: {sizes}")
+    expected_id = f"emotic_{protocols[0]}_v0.1"
+    if config.get("protocol_id", expected_id) != expected_id:
+        raise ValueError("Protocol ID and task sizes disagree")
+    if tuple(config.get("class_order", CLASS_ORDER)) != CLASS_ORDER:
+        raise ValueError("Archived EMOTIC class order differs")
+    if not 1 <= config.get("max_tasks", len(sizes)) <= len(sizes):
+        raise ValueError("Invalid number of completed protocol stages")
+    return sizes
 
 
 class LabelView(Dataset):

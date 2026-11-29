@@ -126,8 +126,8 @@ def collect(model, loader, device):
     return ids, targets, reliable, branches, *outputs["model"]
 
 
-def stage_loader(source, task, smoke, batch_size, workers):
-    data = dataset_view(source, seen_indices(task), include_sample_id=True)
+def stage_loader(source, task, smoke, batch_size, workers, task_sizes=TASK_SIZES):
+    data = dataset_view(source, seen_indices(task, task_sizes), include_sample_id=True)
     if smoke:
         data = Subset(data, range(min(32, len(data))))
     return DataLoader(data, batch_size=batch_size, num_workers=workers,

@@ -16,7 +16,7 @@ from multi_lane.track_a.online_first import ParallelViews
 from multi_lane.track_a.paired_transforms import move_model_inputs
 from multi_lane.track_a.r1_crossvit import rng_state, restore_rng
 from multi_lane.track_a.r1_crossvit_experiment import read, write, single_thread_worker
-from multi_lane.track_a.runner import LabelView, fit_calibration_indices, git_metadata, set_seed, task_indices
+from multi_lane.track_a.runner import CLASS_ORDER, TASK_PROTOCOLS, LabelView, fit_calibration_indices, git_metadata, set_seed, task_indices
 from multi_lane.track_a.summary_logit_fusion import masked_weights
 from scripts.emotic.d9_delayed_schedule import DelayedSchedule, ranked
 from scripts.emotic.d9_sample_training import image_key, fusion_source
@@ -29,6 +29,12 @@ OUT = Path('output/d9_delayed_pair/seed1')
 RULES = ('before', 'after')
 
 
+def run_root(protocol, run):
+    if protocol == 'b5c3':
+        return OUT/run
+    return Path('output/d9_delayed_protocols')/protocol/'seed1'/run
+
+
 def digest(values):
     return hashlib.sha256(json.dumps(values, separators=(',', ':')).encode()).hexdigest()
 
@@ -36,7 +42,7 @@ def digest(values):
 @torch.no_grad()
 def observe(model, data, cfg):
     """Only read current-head TRAIN logits, with identical deterministic crops for both visits."""
-    loader = DataLoader(data, batch_size=cfg['batch_size'], num_workers=2, shuffle=False,
+    loader = DataLoader(data, batch_size=cfg['batch_size'], num_workers=cfg.get('observation_workers',2), shuffle=False,
                         worker_init_fn=single_thread_worker, generator=torch.Generator().manual_seed(17))
     model.eval()
     logits, labels, flags, ids = [], [], [], []
@@ -92,13 +98,19 @@ def teach(rule, data, cfg, task):
                 cohort=digest([ids,y.tolist(),face.tolist()]), batches=digest(groups))
 
 
-def train(root, smoke):
+def train(root, smoke, protocol='b5c3'):
+    sizes = TASK_PROTOCOLS[protocol]
     paths = input_paths()
     cfg = dict(seed=1, mode='fixed', protect_branches=True, online_first=True, online_rules=list(RULES),
-               smoke=smoke, epochs=3 if smoke else 30, warm=1 if smoke else 5, tasks=2 if smoke else 8,
+               smoke=smoke, epochs=3 if smoke else 30, warm=1 if smoke else 5, tasks=2 if smoke else len(sizes),
                batch_size=4 if smoke else 64, micro_batch_size=4 if smoke else 64, workers=2,
                gate_steps=4 if smoke else 300, gate_lr=.02, precision='bf16', placement='split',
                clip_checkpoint=str(paths.clip_checkpoint), branches=branch_configs(paths))
+    if protocol != 'b5c3':
+        schedule = dict(protocol_id=f'emotic_{protocol}_v0.1', task_sizes=list(sizes), class_order=list(CLASS_ORDER))
+        cfg.update(schedule, protocol=protocol, observation_workers=0, prefetch_lanes=3)
+        for branch in cfg['branches'].values():
+            branch.update(schedule)
     if (root/'config.json').exists() and read(root/'config.json')!=cfg:
         raise ValueError('Run configuration differs')
     write(root/'config.json',cfg)
@@ -112,7 +124,7 @@ def train(root, smoke):
     previous=set()
     recovery=root/'recovery.pth'
     for t in range(cfg['tasks']):
-        classes=task_indices(t)
+        classes=task_indices(t, sizes)
         indices,_=fit_calibration_indices(source,classes,0.)
         if smoke:
             subset=set(ranked({image_key(source.sample_ids[i]) for i in indices},f'smoke/{t}')[:12])
@@ -151,7 +163,7 @@ def train(root, smoke):
         start=len(history)+1
         dataset=LabelView(source,indices,classes,True)
         held=LabelView(deterministic,[indices[j] for j in schedule.positions],classes,True)
-        cache=(BatchCache(dataset,t,start,cfg['epochs'],1,cfg['batch_size'],schedule.maps)
+        cache=(BatchCache(dataset,t,start,cfg['epochs'],1,cfg['batch_size'],schedule.maps,cfg.get('prefetch_lanes',4))
                if start<=cfg['epochs'] else None)
         try:
             for e in range(start,cfg['epochs']+1):
@@ -191,10 +203,11 @@ def train(root, smoke):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('run',choices=('formal','smoke'))
+    p.add_argument('--protocol', choices=('b5c3','b10c4','b4c2'), default='b5c3')
     args=p.parse_args()
-    root=OUT/args.run
+    root=run_root(args.protocol,args.run)
     root.mkdir(parents=True,exist_ok=True)
     os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG',':4096:8')
     with (root/'.train.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        train(root,args.run=='smoke')
+        train(root,args.run=='smoke',args.protocol)

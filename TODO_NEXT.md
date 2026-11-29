@@ -1,3 +1,7 @@
+## 2026-11-29 见前共用比例的 B10-C4 和 B4-C2 复现
+
+一次 CLIP ViT-B/16 初始化的全 TRAIN 三路，seed1，各阶段30轮，batch64、BF16、Adam 主学习率0.0125、Adapter 0.0004、cosine。延后约10%从未训练过的原图，见前与见后在第6与11轮开始前用同样的人物和图均衡BCE更新300步，两辅助路从0开始，Full分数1。固定和起始比例同模型比较。5阶段 B10-C4 训练GPU0–2，12阶段 B4-C2 训练GPU3–5，GPU6/7随检查点产出评估Val；各协议封存后评估Test。两组分别13140和15180次分支更新。使用真实数据预取、分离输出和显式各头宽度；统一阈值0.5计算cF1/oF1。命令 bash scripts/emotic/run_d9_delayed_protocol.sh b10c4 或 b4c2。数据、权重、Face清单同已完成的B5-C3实验；日志 logs/d9_delayed_protocols，模型与预测 output/d9_delayed_protocols。
+
 ## 2026-11-29 15:45 全 TRAIN 见前／见后八阶段实验已启动
 
 待 output/d9_delayed_pair/seed1/formal/complete.json 后同步结果和日志。先看同次固定与历史分支的差距，再比较见前、见后及未学习起点在Validation和Test的最终/八阶段平均mAP、图均衡BCE与各任务权重方向。Task6只有56张延后图。见前和见后相隔5轮，其间分支也在其他图上训练。

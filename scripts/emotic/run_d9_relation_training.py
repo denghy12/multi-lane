@@ -303,7 +303,7 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
 
 
 def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None, batch_cache=None, count_ids=None):
-    classes = task_indices(task)
+    classes = task_indices(task, model.task_sizes)
     seed = config['seed'] + task * 10_000 + epoch
     generator = torch.Generator().manual_seed(seed)
     set_seed(seed, tf32=True)

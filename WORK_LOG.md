@@ -1,3 +1,7 @@
+## 2026-11-29 见前共用比例的 B10-C4 和 B4-C2 复现
+
+一次 CLIP ViT-B/16 初始化的全 TRAIN 三路，seed1，各阶段30轮，batch64、BF16、Adam 主学习率0.0125、Adapter 0.0004、cosine。延后约10%从未训练过的原图，见前与见后在第6与11轮开始前用同样的人物和图均衡BCE更新300步，两辅助路从0开始，Full分数1。固定和起始比例同模型比较。5阶段 B10-C4 训练GPU0–2，12阶段 B4-C2 训练GPU3–5，GPU6/7随检查点产出评估Val；各协议封存后评估Test。两组分别13140和15180次分支更新。使用真实数据预取、分离输出和显式各头宽度；统一阈值0.5计算cF1/oF1。命令 bash scripts/emotic/run_d9_delayed_protocol.sh b10c4 或 b4c2。数据、权重、Face清单同已完成的B5-C3实验；日志 logs/d9_delayed_protocols，模型与预测 output/d9_delayed_protocols。
+
 ## 2026-11-29 15:45 全 TRAIN 见前／见后八阶段实验已启动
 
 Linux 三项排程测试及一项缓存测试通过。真实双任务预检发现确定性模式不支持 CUDA bincount，改用已分组的原图人数后从恢复点接续。两个 smoke 任务的实际见前/见后曝光次数、样本标签与分组摘要和 Val→Test 封存均通过。正式入口北京时间15:45:52启动，服务器 tmux ml_d9_delayed_pair_20261129。真实预检结果与日志已同步。本轮调整了样本顺序，每名当期合法人物训练30次。

@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader,Subset
 
-from .runner import (TASK_SIZES,TaskMetrics,build_transforms,compute_metrics,dataset_view,
+from .runner import (TASK_SIZES,config_task_sizes,TaskMetrics,build_transforms,compute_metrics,dataset_view,
     evaluate,git_metadata,seen_indices,set_seed,summarize_tasks)
 from .r1_crossvit import R1Receiver,attach_evidence
 from .openai_clip_loader import load_openai_clip_visual
@@ -84,7 +84,7 @@ def model_from_config(c,clip):
                      task_pool_cap=c.get('r1_task_pool_cap'),
                      frozen_patch_enabled=c.get('r1_frozen_patch_enabled', True),
                      frozen_cross_evidence=c.get('r1_frozen_evidence', 'all'))
-    return model_class(load_openai_clip_visual(clip),TASK_SIZES,
+    return model_class(load_openai_clip_visual(clip),config_task_sizes(c),
         num_selectors=c['num_selectors'],num_prompts=c['num_prompts'],num_prompt_layers=c['num_prompt_layers'],
         normalize=c['normalize'],adapter_mode='image_token',adapter_bottleneck_dim=32,
         adapter_layer_indices=(1,),adapter_residual_scale=.1,adapter_activation='relu',
