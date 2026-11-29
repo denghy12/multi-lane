@@ -22,14 +22,17 @@ for run in smoke formal; do
         CUDA_VISIBLE_DEVICES=0,1,2 python -u -m scripts.emotic.d9_delayed_train "$run" >>"$logs/${run}_train.log" 2>&1
     fi
     for split in val test; do
-        pids=()
-        for ((t=0;t<tasks;t++)); do
-            CUDA_VISIBLE_DEVICES=$t python -u -m scripts.emotic.d9_delayed_eval "$run" "$split" --task "$t" >"$logs/${run}_${split}_$t.log" 2>&1 &
-            pids+=($!)
+        # The container has 4 GiB of shared memory for all DataLoader workers.
+        for ((start=0;start<tasks;start+=3)); do
+            pids=()
+            for ((t=start;t<tasks && t<start+3;t++)); do
+                CUDA_VISIBLE_DEVICES=$t python -u -m scripts.emotic.d9_delayed_eval "$run" "$split" --task "$t" >>"$logs/${run}_${split}_$t.log" 2>&1 &
+                pids+=($!)
+            done
+            failed=0
+            for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+            [[ $failed == 0 ]]
         done
-        failed=0
-        for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
-        [[ $failed == 0 ]]
         python -m scripts.emotic.d9_delayed_eval "$run" "$split"
     done
 done
