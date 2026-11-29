@@ -30,8 +30,11 @@ OLD = Path('../multi-lane-main-d9-task-patch-speed-20261128/output/d9_task_patch
 def observe(block, destination):
     def wrapped(*args, **kwargs):
         if args[4] == 9:
-            if kwargs.get('selector_spatial_weights') is not None:
-                raise ValueError('Conflicting selector capture')
+            native = kwargs.get('selector_spatial_weights')
+            if native is not None:
+                result = block(*args, **kwargs)
+                destination.update(native)
+                return result
             kwargs['selector_spatial_weights'] = destination
         return block(*args, **kwargs)
     return wrapped
