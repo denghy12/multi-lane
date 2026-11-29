@@ -1,3 +1,7 @@
+## 2026-11-29 13:32 全 TRAIN 单次训练正式启动
+
+同模型 5 个融合读法，8 个阶段，30 轮/任务。运行提交 209ff5c，独立分支 codex/d9-online-first-visit，GPU 0/1/2 各承载一路，分支 Adam 同步步进。真实 batch64 三卡 0.26945 秒/步，单卡 0.39338 秒/步；通过独立无门控分支重放、两任务 smoke Val/Test、3 项 Linux 单测。全部任务完成后锁定 Validation，再跑八阶段 Test，查与历史 33.1770/40.2083 及同模型固定比例的两项差距。正式日志 logs/d9_online_first/seed1/formal_train.log，输出 output/d9_online_first/seed1/formal，预检、测速和启动记录已同步本地。具体协议 docs/d9_online_first_20261129.md。
+
 ## 2026-11-29 单次全 TRAIN 训练中的首次见图融合
 
 执行 seed1 同一 CLIP 初始化轨迹，8任务×30轮，三路受保护；普通共用、首遇共用、第2轮同图同分组、首遇 attention 与同模型固定对照。预检单卡/三卡按分支放置数值一致性，正式每任务与历史全量分支逐张量核对。输出 output/d9_online_first/seed1、日志 logs/d9_online_first/seed1。
