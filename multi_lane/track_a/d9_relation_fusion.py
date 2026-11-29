@@ -296,8 +296,11 @@ class D9RelationFusion(nn.Module):
         # frozen CLIP in both receivers. Share only raw detached sender patches.
         shared_tower = self.branches['person'].visual_encoder is self.branches['face'].visual_encoder
         full_sender_cache = {} if shared_tower else None
+        parallel = getattr(self, 'parallel_views', None)
+        if parallel is not None:
+            lane_logits = parallel(inputs, all_seen)
         with torch.set_grad_enabled(torch.is_grad_enabled() and not sample_gate_only):
-            for view in VIEWS:
+            for view in (() if parallel is not None else VIEWS):
                 branch = self.branches[view]
                 summary_args = dict(summary_layer=9, pooled_summaries=pooled[view]) if need_summary else {}
                 if task_final_tokens is not None:

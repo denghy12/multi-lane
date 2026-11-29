@@ -55,11 +55,16 @@ def make_model(config, device='cuda'):
             if branches:
                 branch.visual_encoder = branches['full'].visual_encoder
             branches[view] = branch
-        return D9RelationFusion(branches, config['mode'], config.get('fill_table_readouts', ())).to(device)
+        model = D9RelationFusion(branches, config['mode'], config.get('fill_table_readouts', ()))
+    if config.get('online_first'):
+        from multi_lane.track_a.online_first import make_heads
+        model.online_heads = make_heads(model.task_sizes)
+    return model.to(device)
 
 
 def snapshot(model):
-    return {'branches': {view: compact(branch) for view, branch in model.branches.items()},
+    extra = {'online_heads': model.online_heads.state_dict()} if hasattr(model, 'online_heads') else {}
+    return {**extra, 'branches': {view: compact(branch) for view, branch in model.branches.items()},
             'gates': {key: val.detach().cpu() for key, val in model.gates.state_dict().items()}}
 
 
@@ -69,6 +74,8 @@ def restore(model, state, task):
         if mismatch.unexpected_keys or any(not key.startswith('visual_encoder.') for key in mismatch.missing_keys):
             raise ValueError(f'{view} method parameters differ from checkpoint')
     model.gates.load_state_dict(state['gates'], strict=True)
+    if hasattr(model, 'online_heads'):
+        model.online_heads.load_state_dict(state['online_heads'])
     model.restore_task(task)
 
 
@@ -212,7 +219,7 @@ def losses(outputs, labels, valid, total_rows, valid_rows, classes, *, protect_b
 
 
 def update_batch(model, batch, classes, config, primary, adapters, optimizer, precision, gate_opts,
-                 permutation_seed=0):
+                 permutation_seed=0, online_logits=None):
     images, labels = batch
     count = len(labels)
     for gate in gate_opts.values():
@@ -238,6 +245,8 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
                 outputs, target, piece['face_training_valid'], count, valid_count, classes,
                 protect_branches=config.get('protect_branches', False),
             )
+        if online_logits is not None:
+            online_logits.append(torch.stack([outputs['branches'][v].detach().float() for v in VIEWS], -1))
         # backward(inputs=...) accumulates into .grad across all microbatches.
         torch.autograd.backward((bce + fused) * scale, inputs=primary, retain_graph=True)
         torch.autograd.backward((asl + fused) * scale, inputs=adapters)
@@ -273,7 +282,11 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
         raise RuntimeError('No joint gradients')
     if scale != 1.:
         torch._foreach_mul_(grads, 1. / scale)
-    norms = torch.stack(torch._foreach_norm(grads))
+    if getattr(model, 'parallel_views', None):
+        norms = torch.cat([torch.stack(torch._foreach_norm([g for g in grads if g.device == device])).to('cuda:0')
+                           for device in sorted({g.device for g in grads}, key=str)])
+    else:
+        norms = torch.stack(torch._foreach_norm(grads))
     if not torch.isfinite(norms).all() or not torch.isfinite(totals).all():
         raise FloatingPointError('Nonfinite pre-update values')
     # Check every gradient before applying any of the optimizers. A retry
@@ -289,12 +302,12 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
     return totals.tolist(), weight_sum.tolist(), count, valid_count, reliable_count, gate_norm
 
 
-def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None):
+def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None):
     classes = task_indices(task)
     seed = config['seed'] + task * 10_000 + epoch
     generator = torch.Generator().manual_seed(seed)
     set_seed(seed, tf32=True)
-    data = LabelView(source, indices, classes)
+    data = LabelView(source, indices, classes, include_sample_id=visits is not None)
     kwargs = {'prefetch_factor': 1} if config['workers'] else {}
     sampler = None
     if 'equal_updates' in config:
@@ -326,6 +339,11 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
         held_updates = HeldGateUpdates(model, fill_inputs[0], fill_inputs[1], task, epoch,
                                        len(loader), config, fill_inputs[2])
     for batch_index, batch in enumerate(loader):
+        online_logits = [] if visits is not None else None
+        if visits is not None:
+            images, target, person_ids = batch
+            batch = (images, target)
+            visits.before_batch(epoch, person_ids)
         if held_updates is not None:
             held_updates.step(batch_index)
         due = not direction_mode or gate_update_due(
@@ -334,15 +352,19 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
         permutation_seed = config['seed'] + task * 10_000_000 + epoch * 100_000 + batch_index
         try:
             result = update_batch(model, batch, classes, config, primary, adapters, optimizer,
-                                  config['precision'], active_gates, permutation_seed)
+                                  config['precision'], active_gates, permutation_seed, online_logits)
         except FloatingPointError:
             if config['precision'] == 'fp32':
                 raise
             optimizer.zero_grad(set_to_none=True)
             retries += 1
+            if online_logits is not None:
+                online_logits.clear()
             print(f'task {task} epoch {epoch} update {updates}: replaying this batch in FP32', flush=True)
             result = update_batch(model, batch, classes, config, primary, adapters, optimizer,
-                                  'fp32', active_gates, permutation_seed)
+                                  'fp32', active_gates, permutation_seed, online_logits)
+        if visits is not None:
+            visits.ordinary(person_ids, torch.cat(online_logits), target, images['evidence_face_reliable'])
         for name, gate in active_gates.items():
             learned_losses[name] += gate.loss.item()
             learned_sums[name] += gate.weight_sums
