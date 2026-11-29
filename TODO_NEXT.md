@@ -1,6 +1,6 @@
-## 2026-11-29 三卡训练真样本预取
+## 2026-11-29 正式训练已在 GPU 0、1、2 启用按视图预取
 
-在独立分支 codex/d9-online-gpu-cache 上按原两个数据 worker 的种子、顺序复现未来各轮的图像增强。按视图缓存训练批次，目标约 80% 显存。运行中原实验继续，仅在核对实际恢复状态、数值和吞吐后接续。
+正式八阶段训练由新工作树 multi-lane-main-d9-online-gpu-cache 的 ml_d9_online_cache_20261129 接续，后续按原协议锁定 Validation 并评估八阶段 Test。必要时从该工作树运行 D9_GPU_PREFETCH=1 bash scripts/emotic/run_d9_online_first.sh resume。各任务按实际剩余批次缓存。
 
 ## 2026-11-29 13:32 全 TRAIN 单次训练正式启动
 
