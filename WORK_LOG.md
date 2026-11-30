@@ -1,3 +1,11 @@
+## 2026-11-30 20:44 第 7 轮联合训练正式启动
+
+首轮真实预检的实际样本校验发现单卡未应用延后排程。补上同种子原行顺序与替换映射后，六项 Linux 测试和两个任务的真实预检通过，两任务只在约定轮次发生联合更新。已核对比例变化、非零梯度、Validation 封存和 Test 预测校验，预检结果同步本地。运行会话 ml_d9_delayed_joint_20261130，输出 output/d9_delayed_joint/seed1，日志 logs/d9_delayed_joint/seed1。
+
+## 2026-11-30 20:41 第 7 轮联合训练预检启动
+
+SSH 已恢复，另建服务器 Git worktree multi-lane-main-d9-delayed-joint。GPU 1–7 有在用任务，训练与评估分配到 GPU 0。北京时间 20:41 启动流水线，Linux 六项测试通过，进入双任务真实预检。单卡入口由 D9_TRAIN_GPUS=0 D9_EVAL_GPUS=0 指定。
+
 ## 2026-11-30 延后原图学比例后，从第 7 轮联合训练
 
 新增 --joint 入口及梯度、恢复、评估路径。保留联合训练起点的共用比例作同次分支的读出对照；联合每轮记录比例、更新数和梯度。入口 bash scripts/emotic/run_d9_delayed_pair.sh --joint，输出 output/d9_delayed_joint/seed1、日志 logs/d9_delayed_joint/seed1。Python 编译、Bash 语法和 6 项本地 CPU 测试通过，覆盖排程、缓存顺序、联合 BCE 到三路与比例的梯度、Face 掩码。原 SSH 入口 172.31.214.226:9205 连续超时，双任务 GPU 预检与八阶段正式训练尚未启动。
