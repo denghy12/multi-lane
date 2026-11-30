@@ -94,12 +94,12 @@ def teach(rule, data, cfg, task, opt=None):
                 cohort=digest([ids,y.tolist(),face.tolist()]), batches=digest(groups))
 
 
-def train(root, smoke, joint=False):
+def train(root, smoke, joint=False, placement="split"):
     paths = input_paths()
     cfg = dict(seed=1, mode='fixed', protect_branches=True, online_first=True, online_rules=list(RULES),
                smoke=smoke, epochs=3 if smoke else 30, warm=1 if smoke else 5, tasks=2 if smoke else 8,
                batch_size=4 if smoke else 64, micro_batch_size=4 if smoke else 64, workers=2,
-               gate_steps=4 if smoke else 300, gate_lr=.02, precision='bf16', placement='split',
+               gate_steps=4 if smoke else 300, gate_lr=.02, precision='bf16', placement=placement,
                clip_checkpoint=str(paths.clip_checkpoint), branches=branch_configs(paths))
     if joint:
         cfg.update(online_rules=['before', 'joint'], joint_from_epoch=cfg['warm']+2,
@@ -111,7 +111,8 @@ def train(root, smoke, joint=False):
     torch.set_num_threads(2)
     torch.use_deterministic_algorithms(True)
     model=make_model(cfg)
-    model.parallel_views=ParallelViews(model)
+    if placement == "split":
+        model.parallel_views=ParallelViews(model)
     source=build_joint_source(paths,'train')
     deterministic=fusion_source(source)
     previous=set()
@@ -161,7 +162,7 @@ def train(root, smoke, joint=False):
         dataset=LabelView(source,indices,classes,True)
         held=LabelView(deterministic,[indices[j] for j in schedule.positions],classes,True)
         cache=(BatchCache(dataset,t,start,cfg['epochs'],1,cfg['batch_size'],schedule.maps)
-               if start<=cfg['epochs'] else None)
+               if start<=cfg['epochs'] and placement == 'split' else None)
         try:
             for e in range(start,cfg['epochs']+1):
                 when={cfg['warm']+1:'before',2*cfg['warm']+1:'after'}.get(e)
@@ -225,10 +226,11 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('run',choices=('formal','smoke'))
     p.add_argument('--joint',action='store_true')
+    p.add_argument('--placement', choices=('single', 'split'), default='split')
     args=p.parse_args()
     root=(JOINT_OUT if args.joint else OUT)/args.run
     root.mkdir(parents=True,exist_ok=True)
     os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG',':4096:8')
     with (root/'.train.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        train(root,args.run=='smoke',args.joint)
+        train(root,args.run=='smoke',args.joint,args.placement)

@@ -13,6 +13,20 @@ if [[ ${1:-} == --joint ]]; then
 elif [[ $# != 0 ]]; then
     exit 2
 fi
+train_devices=${D9_TRAIN_GPUS:-0,1,2}
+eval_devices=${D9_EVAL_GPUS:-0,1,2,3,4,5,6,7}
+IFS=, read -ra train_cards <<< "$train_devices"
+IFS=, read -ra eval_cards <<< "$eval_devices"
+if [[ ${#train_cards[@]} == 1 ]]; then
+    placement=single
+elif [[ ${#train_cards[@]} == 3 ]]; then
+    placement=split
+else
+    echo 'Provide one or three training GPUs' >&2
+    exit 2
+fi
+eval_width=${#eval_cards[@]}
+if ((eval_width>3)); then eval_width=3; fi
 mkdir -p "$out" "$logs"
 exec 9>"$out/.pipeline.lock"
 flock -n 9
@@ -30,14 +44,14 @@ for run in smoke formal; do
     if [[ -f "$out/$run/complete.json" ]]; then continue; fi
     echo "$run $(date -Is)"
     if [[ ! -f "$out/$run/training_complete.json" ]]; then
-        CUDA_VISIBLE_DEVICES=0,1,2 python -u -m scripts.emotic.d9_delayed_train "$run" "${args[@]}" >>"$logs/${run}_train.log" 2>&1
+        CUDA_VISIBLE_DEVICES=$train_devices python -u -m scripts.emotic.d9_delayed_train "$run" "${args[@]}" --placement "$placement" >>"$logs/${run}_train.log" 2>&1
     fi
     for split in val test; do
         # The container has 4 GiB of shared memory for all DataLoader workers.
-        for ((start=0;start<tasks;start+=3)); do
+        for ((start=0;start<tasks;start+=eval_width)); do
             pids=()
-            for ((t=start;t<tasks && t<start+3;t++)); do
-                CUDA_VISIBLE_DEVICES=$t python -u -m scripts.emotic.d9_delayed_eval "$run" "$split" --task "$t" "${args[@]}" >>"$logs/${run}_${split}_$t.log" 2>&1 &
+            for ((t=start;t<tasks && t<start+eval_width;t++)); do
+                CUDA_VISIBLE_DEVICES=${eval_cards[t % ${#eval_cards[@]}]} python -u -m scripts.emotic.d9_delayed_eval "$run" "$split" --task "$t" "${args[@]}" >>"$logs/${run}_${split}_$t.log" 2>&1 &
                 pids+=($!)
             done
             failed=0
