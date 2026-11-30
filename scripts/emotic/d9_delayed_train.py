@@ -179,7 +179,8 @@ def train(root, smoke, joint=False, placement="split"):
                     raise ValueError('Joint fusion requires its warmed initialization')
                 actual=Counter()
                 row=train_epoch(model,source,indices,t,e,cfg,primary,adapters,opt,{},batch_cache=cache,
-                                count_ids=actual,joint_fusion=(joint_rule,joint_opt) if joint_update else None)
+                                count_ids=actual,joint_fusion=(joint_rule,joint_opt) if joint_update else None,
+                                row_map=schedule.maps.get(e) if placement == 'single' else None)
                 if joint:
                     row['joint_updates'] = row['updates'] if joint_update else 0
                     with torch.no_grad():

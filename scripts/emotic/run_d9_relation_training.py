@@ -325,7 +325,7 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
     return totals.tolist(), weight_sum.tolist(), count, valid_count, reliable_count, gate_norm
 
 
-def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None, batch_cache=None, count_ids=None, joint_fusion=None):
+def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None, batch_cache=None, count_ids=None, joint_fusion=None, row_map=None):
     classes = task_indices(task)
     seed = config['seed'] + task * 10_000 + epoch
     generator = torch.Generator().manual_seed(seed)
@@ -340,7 +340,17 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
         sampler = EqualUpdateSampler(len(indices), requested, config['batch_size'], generator,
                                      config['seed'] + task*10_000, epoch)
     if batch_cache is None:
-        loader = DataLoader(data, batch_size=config['batch_size'], shuffle=sampler is None, sampler=sampler, generator=generator,
+        loader_sampler = sampler
+        if row_map:
+            if sampler is not None:
+                raise ValueError('Image postponement requires the native sampler')
+            # Match the prefetched loader: draw the worker base seed before shuffling.
+            order_rng = torch.Generator().set_state(generator.get_state())
+            torch.empty((), dtype=torch.int64).random_(generator=order_rng)
+            order = torch.randperm(len(data), generator=order_rng).tolist()
+            loader_sampler = [row_map.get(i, i) for i in order]
+        loader = DataLoader(data, batch_size=config['batch_size'], shuffle=loader_sampler is None,
+                            sampler=loader_sampler, generator=generator,
                             num_workers=config['workers'], pin_memory=True, worker_init_fn=single_thread_worker, **kwargs)
     else:
         if (visits is None and count_ids is None) or sampler is not None or gate_opts or fill_inputs:
