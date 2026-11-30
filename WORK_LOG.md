@@ -1,6 +1,6 @@
 ## 2026-11-30 延后原图学比例后，从第 7 轮联合训练
 
-新增 --joint 入口及梯度、恢复、评估路径。保留联合训练起点的共用比例作同次分支的读出对照；联合每轮记录比例、更新数和梯度。入口 bash scripts/emotic/run_d9_delayed_pair.sh --joint，输出 output/d9_delayed_joint/seed1、日志 logs/d9_delayed_joint/seed1。Python 编译与 Bash 语法通过；服务器端口在启动检查时连接超时。
+新增 --joint 入口及梯度、恢复、评估路径。保留联合训练起点的共用比例作同次分支的读出对照；联合每轮记录比例、更新数和梯度。入口 bash scripts/emotic/run_d9_delayed_pair.sh --joint，输出 output/d9_delayed_joint/seed1、日志 logs/d9_delayed_joint/seed1。Python 编译、Bash 语法和 6 项本地 CPU 测试通过，覆盖排程、缓存顺序、联合 BCE 到三路与比例的梯度、Face 掩码。原 SSH 入口 172.31.214.226:9205 连续超时，双任务 GPU 预检与八阶段正式训练尚未启动。
 
 ## 2026-11-29 15:45 全 TRAIN 见前／见后八阶段实验已启动
 
