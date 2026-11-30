@@ -1,3 +1,7 @@
+## 2026-11-30 延后原图学比例后，从第 7 轮联合训练
+
+新增 --joint 入口及梯度、恢复、评估路径。保留联合训练起点的共用比例作同次分支的读出对照；联合每轮记录比例、更新数和梯度。入口 bash scripts/emotic/run_d9_delayed_pair.sh --joint，输出 output/d9_delayed_joint/seed1、日志 logs/d9_delayed_joint/seed1。Python 编译与 Bash 语法通过；服务器端口在启动检查时连接超时。
+
 ## 2026-11-29 15:45 全 TRAIN 见前／见后八阶段实验已启动
 
 Linux 三项排程测试及一项缓存测试通过。真实双任务预检发现确定性模式不支持 CUDA bincount，改用已分组的原图人数后从恢复点接续。两个 smoke 任务的实际见前/见后曝光次数、样本标签与分组摘要和 Val→Test 封存均通过。正式入口北京时间15:45:52启动，服务器 tmux ml_d9_delayed_pair_20261129。真实预检结果与日志已同步。本轮调整了样本顺序，每名当期合法人物训练30次。

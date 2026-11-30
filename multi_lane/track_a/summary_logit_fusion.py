@@ -78,6 +78,13 @@ def masked_weights(scores, reliable):
     return torch.stack((scores[:, 0], scores[:, 1], face), dim=1).softmax(1)
 
 
+def joint_fusion_bce(branch_logits, scores, reliable, targets):
+    """BCE on predictions that retain gradients to both the scores and the branches."""
+    weights = masked_weights(scores, reliable)
+    logits = (branch_logits * weights[:, None, :]).sum(-1)
+    return F.binary_cross_entropy_with_logits(logits, targets), weights
+
+
 class SummaryLogitGate(nn.Module):
     """One base triplet per image. Its only input is detached intermediate statistics."""
     def __init__(self, method, amplitude=.25):

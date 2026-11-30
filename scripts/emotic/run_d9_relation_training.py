@@ -23,6 +23,7 @@ from multi_lane.track_a.r1_crossvit_experiment import (
 from multi_lane.track_a.runner import (
     LabelView, TASK_SIZES, build_optimizer_groups, compute_asymmetric_training_loss,
     compute_training_loss, fit_calibration_indices, git_metadata, set_seed, task_indices)
+from multi_lane.track_a.summary_logit_fusion import joint_fusion_bce
 from scripts.emotic.run_r1_frozen_cross_view import input_paths
 from scripts.emotic.d9_sample_training import (
     FUSION_ASL, describe_cohort, fusion_source, global_image_roles, task_cohorts, train_gate_sweep)
@@ -219,7 +220,7 @@ def losses(outputs, labels, valid, total_rows, valid_rows, classes, *, protect_b
 
 
 def update_batch(model, batch, classes, config, primary, adapters, optimizer, precision, gate_opts,
-                 permutation_seed=0, online_logits=None):
+                 permutation_seed=0, online_logits=None, joint_fusion=None):
     images, labels = batch
     count = len(labels)
     for gate in gate_opts.values():
@@ -227,6 +228,11 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
     valid_count = int(images['face_training_valid'].sum())
     reliable_count = int(images['evidence_face_reliable'].sum())
     optimizer.zero_grad(set_to_none=True)
+    joint_params = ()
+    if joint_fusion is not None:
+        rule, joint_optimizer = joint_fusion
+        joint_optimizer.zero_grad(set_to_none=True)
+        joint_params = tuple(rule.parameters())
     # Hard failure on nonfinite gradients precedes any update. A failed half-
     # precision batch can be replayed with the same tensors and FP32 arithmetic.
     dtype = {'bf16': torch.bfloat16, 'fp16': torch.float16, 'fp32': torch.float32}[precision]
@@ -247,11 +253,23 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
             )
         if online_logits is not None:
             online_logits.append(torch.stack([outputs['branches'][v].detach().float() for v in VIEWS], -1))
-        # backward(inputs=...) accumulates into .grad across all microbatches.
-        torch.autograd.backward((bce + fused) * scale, inputs=primary, retain_graph=True)
+        reliable = piece['evidence_face_reliable']
+        weights = outputs['weights'][:, 0].detach()
+        regularization = 0.
+        if joint_fusion is not None:
+            # Keep the current-task logits live and only mask unreliable Face rows.
+            logits = torch.stack([outputs['branches'][v].float() for v in VIEWS], dim=-1)
+            scores, _ = rule(logits.new_empty((len(target), 0)))
+            fused, weights = joint_fusion_bce(logits, scores, reliable, target)
+            weights = weights.detach()
+            fraction = len(target) / count
+            fused = fused * (config['joint_bce_weight'] * fraction)
+            regularization = .001 * rule.bias.square().mean() * fraction
+        # Accumulate gradients by parameter family across the logical batch.
+        loss_primary = bce + fused + regularization
+        torch.autograd.backward(loss_primary * scale, inputs=(*primary, *joint_params), retain_graph=True)
         torch.autograd.backward((asl + fused) * scale, inputs=adapters)
         totals += torch.stack((fused.detach(), bce.detach(), asl.detach()))
-        reliable = piece['evidence_face_reliable']
         for name, gate in gate_opts.items():
             if config['mode'] == 'direction' and name in ('b', 'c', 'center_b'):
                 gate.accumulate_direction(outputs['readouts'][name], reliable)
@@ -260,7 +278,6 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
         if config['mode'] == 'direction' and gate_opts:
             direction_inputs.append(torch.stack([outputs['branches'][v].detach() for v in VIEWS], -1))
             direction_centers.append(outputs['readouts']['center']['weights'][:, 0].detach())
-        weights = outputs['weights'][:, 0].detach()
         weight_sum[0] += weights[~reliable].sum(0)
         weight_sum[1] += weights[reliable].sum(0)
     if config['mode'] == 'direction' and gate_opts:
@@ -277,7 +294,7 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
         gate_opts['center_b'].backward_direction((center_benefits > 0).float(), valid, scale)
         if not torch.equal(gate_opts['b'].positive_counts, gate_opts['c'].positive_counts):
             raise RuntimeError('Shuffled direction targets changed label counts')
-    grads = [p.grad for p in (*primary, *adapters) if p.grad is not None]
+    grads = [p.grad for p in (*primary, *adapters, *joint_params) if p.grad is not None]
     if not grads:
         raise RuntimeError('No joint gradients')
     if scale != 1.:
@@ -295,14 +312,20 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
         gate.check_gradients(scale)
     gate_grad = [] if config['mode'] in ('multi', 'direction', *SAMPLE_MODES) else [
         p.grad for p in model.gates[model.current_task_id].parameters() if p.grad is not None]
+    if joint_fusion is not None:
+        if any(p.grad is None for p in joint_params):
+            raise RuntimeError('Joint fusion parameters did not receive a gradient')
+        gate_grad = [p.grad for p in joint_params]
     gate_norm = torch.stack(torch._foreach_norm(gate_grad)).norm().item() if gate_grad else 0.
     optimizer.step()
+    if joint_fusion is not None:
+        joint_optimizer.step()
     for gate in gate_opts.values():
         gate.step()
     return totals.tolist(), weight_sum.tolist(), count, valid_count, reliable_count, gate_norm
 
 
-def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None, batch_cache=None, count_ids=None):
+def train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, gate_opts, fill_inputs=None, visits=None, batch_cache=None, count_ids=None, joint_fusion=None):
     classes = task_indices(task)
     seed = config['seed'] + task * 10_000 + epoch
     generator = torch.Generator().manual_seed(seed)
@@ -361,7 +384,7 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
         permutation_seed = config['seed'] + task * 10_000_000 + epoch * 100_000 + batch_index
         try:
             result = update_batch(model, batch, classes, config, primary, adapters, optimizer,
-                                  config['precision'], active_gates, permutation_seed, online_logits)
+                                  config['precision'], active_gates, permutation_seed, online_logits, joint_fusion)
         except FloatingPointError:
             if config['precision'] == 'fp32':
                 raise
@@ -371,7 +394,7 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
                 online_logits.clear()
             print(f'task {task} epoch {epoch} update {updates}: replaying this batch in FP32', flush=True)
             result = update_batch(model, batch, classes, config, primary, adapters, optimizer,
-                                  'fp32', active_gates, permutation_seed, online_logits)
+                                  'fp32', active_gates, permutation_seed, online_logits, joint_fusion)
         if visits is not None:
             visits.ordinary(person_ids, torch.cat(online_logits), target, images['evidence_face_reliable'])
         for name, gate in active_gates.items():

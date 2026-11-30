@@ -26,6 +26,7 @@ from scripts.emotic.run_d9_relation_training import (
 )
 
 OUT = Path('output/d9_delayed_pair/seed1')
+JOINT_OUT = Path('output/d9_delayed_joint/seed1')
 RULES = ('before', 'after')
 
 
@@ -50,7 +51,7 @@ def observe(model, data, cfg):
     return torch.cat(logits), torch.cat(labels).cuda(), torch.cat(flags).cuda(), ids
 
 
-def teach(rule, data, cfg, task):
+def teach(rule, data, cfg, task, opt=None):
     z, y, face, ids = data
     keys = sorted({image_key(p) for p in ids})
     lookup = {k:i for i,k in enumerate(keys)}
@@ -69,7 +70,8 @@ def teach(rule, data, cfg, task):
     objective = loss(zero, torch.arange(len(ids),device='cuda'), len(keys))
     gradient, = torch.autograd.grad(objective, zero)
     generator = torch.Generator().manual_seed(7031+task)
-    opt = torch.optim.Adam(rule.parameters(), lr=cfg['gate_lr'])
+    if opt is None:
+        opt = torch.optim.Adam(rule.parameters(), lr=cfg['gate_lr'])
     order = []
     groups = []
     for _ in range(cfg['gate_steps']):
@@ -92,13 +94,16 @@ def teach(rule, data, cfg, task):
                 cohort=digest([ids,y.tolist(),face.tolist()]), batches=digest(groups))
 
 
-def train(root, smoke):
+def train(root, smoke, joint=False):
     paths = input_paths()
     cfg = dict(seed=1, mode='fixed', protect_branches=True, online_first=True, online_rules=list(RULES),
                smoke=smoke, epochs=3 if smoke else 30, warm=1 if smoke else 5, tasks=2 if smoke else 8,
                batch_size=4 if smoke else 64, micro_batch_size=4 if smoke else 64, workers=2,
                gate_steps=4 if smoke else 300, gate_lr=.02, precision='bf16', placement='split',
                clip_checkpoint=str(paths.clip_checkpoint), branches=branch_configs(paths))
+    if joint:
+        cfg.update(online_rules=['before', 'joint'], joint_from_epoch=cfg['warm']+2,
+                   joint_bce_weight=1., joint_bce_reduction='person_class_mean')
     if (root/'config.json').exists() and read(root/'config.json')!=cfg:
         raise ValueError('Run configuration differs')
     write(root/'config.json',cfg)
@@ -135,6 +140,8 @@ def train(root, smoke):
         model.online_heads.requires_grad_(False)
         model.online_heads[t].requires_grad_(True)
         primary,adapters,opt,sched=optimizer_for_task(model,cfg,t)
+        joint_rule = model.online_heads[t]['joint'] if joint else None
+        joint_opt = torch.optim.Adam(joint_rule.parameters(), lr=cfg['gate_lr']) if joint else None
         history=[]
         pair={}
         if recovery.exists():
@@ -145,6 +152,8 @@ def train(root, smoke):
                 opt.load_state_dict(state['optimizer'])
                 sched.load_state_dict(state['scheduler'])
                 history,pair=state['history'],state['pair']
+                if joint:
+                    joint_opt.load_state_dict(state['joint_optimizer'])
                 if state['cohort']!=digest(cohort):
                     raise ValueError('Recovered cohort differs')
             del state
@@ -156,13 +165,27 @@ def train(root, smoke):
         try:
             for e in range(start,cfg['epochs']+1):
                 when={cfg['warm']+1:'before',2*cfg['warm']+1:'after'}.get(e)
-                if when:
+                if joint and when=='before':
+                    pair['before'] = teach(joint_rule, observe(model,held,cfg), cfg, t, joint_opt)
+                    model.online_heads[t]['before'].load_state_dict(joint_rule.state_dict())
+                elif when and not joint:
                     pair[when]=teach(model.online_heads[t][when],observe(model,held,cfg),cfg,t)
                     if when=='after' and any(pair['before'][k]!=pair['after'][k] for k in
                                              ('cohort','batches','steps','people','images')):
                         raise ValueError('Paired gate supervision differs')
+                joint_update = joint and e >= cfg['joint_from_epoch']
+                if joint_update and 'before' not in pair:
+                    raise ValueError('Joint fusion requires its warmed initialization')
                 actual=Counter()
-                row=train_epoch(model,source,indices,t,e,cfg,primary,adapters,opt,{},batch_cache=cache,count_ids=actual)
+                row=train_epoch(model,source,indices,t,e,cfg,primary,adapters,opt,{},batch_cache=cache,
+                                count_ids=actual,joint_fusion=(joint_rule,joint_opt) if joint_update else None)
+                if joint:
+                    row['joint_updates'] = row['updates'] if joint_update else 0
+                    with torch.no_grad():
+                        scores, _ = joint_rule(joint_rule.bias.new_empty((1,0)))
+                        row['joint_scores'] = scores[0].tolist()
+                    if joint_update and row['gate_gradient_max'] == 0.:
+                        raise RuntimeError('Joint fusion received zero gradients over the whole epoch')
                 expected=Counter({people[i]:n for i,n in schedule.counts(e,len(indices)).items()})
                 if actual!=expected:
                     raise ValueError('Actual branch visits disagree with the exposure schedule')
@@ -171,14 +194,24 @@ def train(root, smoke):
                 history.append(row)
                 sched.step()
                 state=dict(config=cfg,task=t,history=history,pair=pair,rng=rng_state(),cohort=digest(cohort),**snapshot(model))
-                save_atomic(recovery,dict(**state,optimizer=opt.state_dict(),scheduler=sched.state_dict()))
+                state.update(optimizer=opt.state_dict(),scheduler=sched.state_dict())
+                if joint:
+                    state['joint_optimizer'] = joint_opt.state_dict()
+                save_atomic(recovery,state)
                 write(root/'progress.json',row)
                 print(t,e,row['updates'],row['delayed_person_visits'],round(row['seconds'],2),flush=True)
         finally:
             if cache:
                 cache.close()
-        if set(pair)!=set(RULES) or len(history)!=cfg['epochs']:
-            raise ValueError('Incomplete matched exposure')
+        if joint:
+            steps = sum(row['joint_updates'] for row in history)
+            adam_steps = joint_opt.state[joint_rule.bias]['step']
+            if int(adam_steps)!=cfg['gate_steps']+steps:
+                raise ValueError('Joint Adam update count differs from the experiment schedule')
+            pair['joint'] = dict(scores=history[-1]['joint_scores'], steps=steps,
+                                 initial_scores=pair['before']['scores'])
+        if set(pair)!=set(cfg['online_rules']) or len(history)!=cfg['epochs']:
+            raise ValueError('Incomplete fusion training')
         state=dict(config=cfg,task=t,history=history,pair=pair,rng=rng_state(),cohort=digest(cohort),**snapshot(model))
         write(root/'history'/f'task{t}.json',dict(epochs=history,pair=pair))
         save_atomic(dest,state)
@@ -191,10 +224,11 @@ def train(root, smoke):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('run',choices=('formal','smoke'))
+    p.add_argument('--joint',action='store_true')
     args=p.parse_args()
-    root=OUT/args.run
+    root=(JOINT_OUT if args.joint else OUT)/args.run
     root.mkdir(parents=True,exist_ok=True)
     os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG',':4096:8')
     with (root/'.train.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        train(root,args.run=='smoke')
+        train(root,args.run=='smoke',args.joint)

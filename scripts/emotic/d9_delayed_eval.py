@@ -9,7 +9,7 @@ from torch.nn import functional as F
 from multi_lane.track_a.r1_crossvit_experiment import read, write, sha
 from multi_lane.track_a.runner import TASK_SIZES, set_seed
 from multi_lane.track_a.summary_logit_fusion import masked_weights
-from scripts.emotic.d9_delayed_train import OUT, RULES
+from scripts.emotic.d9_delayed_train import JOINT_OUT, OUT
 from scripts.emotic.d9_summary_readout import metrics, save_npz
 from scripts.emotic.evaluate_d9_relation import stage_loader, collect, fixed_r1_logits, weighted_logits
 from scripts.emotic.run_d9_relation_training import load_evaluation_model, build_joint_source, input_paths
@@ -49,7 +49,7 @@ def evaluate(root, split, task):
     predictions={'fixed':fixed}
     results={}
     params={}
-    for method in ('initial',*RULES):
+    for method in ('initial',*cfg['online_rules']):
         weights=[]
         params[method]=[]
         for head in range(task+1):
@@ -90,7 +90,8 @@ def aggregate(root,split):
     path=root/f'{split}_summary.json'
     write(path,summary)
     if split=='val':
-        choice=max(RULES,key=lambda m:(summary[m]['average'],summary[m]['final']))
+        choice = 'joint' if 'joint_from_epoch' in cfg else max(
+            cfg['online_rules'], key=lambda m: (summary[m]['average'], summary[m]['final']))
         write(root/'val_seal.json',dict(selected=choice,summary=sha(path),stages=[sha(p) for p in paths]))
     else:
         write(root/'complete.json',dict(selected=read(root/'val_seal.json')['selected'],test=sha(path),
@@ -103,8 +104,10 @@ if __name__=='__main__':
     p.add_argument('run',choices=('smoke','formal'))
     p.add_argument('split',choices=('val','test'))
     p.add_argument('--task',type=int)
+    p.add_argument('--joint',action='store_true')
     a=p.parse_args()
+    root=(JOINT_OUT if a.joint else OUT)/a.run
     if a.task is None:
-        aggregate(OUT/a.run,a.split)
+        aggregate(root,a.split)
     else:
-        evaluate(OUT/a.run,a.split,a.task)
+        evaluate(root,a.split,a.task)
