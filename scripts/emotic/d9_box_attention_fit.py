@@ -22,6 +22,7 @@ FOLD_COUNT = 3
 SHUFFLES = 50
 RIDGE = 0.01
 TRANSFER = np.float32(0.05)
+AREA_TOLERANCE = 1e-12
 ACTIONS = ('keep', 'person', 'face')
 INPUTS = ('people', 'reliable_face_fraction', 'area', 'person_full_gap', 'face_full_gap', 'box_attention')
 FEATURE_COUNTS = {'constant': 0, 'simple': 5, 'box_attention': 6}
@@ -78,7 +79,7 @@ def read_stage(directory, split, smoke, seal_sha=None):
             or np.any(counts < 1) or np.any(face_counts < 0) or np.any(face_counts > counts)
             or area.shape != (size,) or attention.shape != (size,)
             or not np.isfinite(area).all() or not np.isfinite(attention).all()
-            or np.any((area < 0) | (area > 1)) or np.any(np.abs(attention) > 1)
+            or np.any((area < -AREA_TOLERANCE) | (area > 1 + AREA_TOLERANCE)) or np.any(np.abs(attention) > 1)
             or gaps.shape != (size, 2) or not np.isfinite(gaps).all()
             or np.any((gaps < 0) | (gaps > 1)) or np.any(gaps[face_counts == 0, 1] != 0)
             or targets.shape != (people, 5) or not np.isin(targets, (0, 1)).all()
@@ -111,7 +112,8 @@ def read_stage(directory, split, smoke, seal_sha=None):
     per_person = (np.logaddexp(0, values) - values * targets[:, None, :]).mean(axis=2)
     losses = np.column_stack([image_mean(per_person[:, action], inverse, size) for action in range(len(ACTIONS))])
 
-    features = np.column_stack((counts, face_counts / counts, area, gaps, attention))
+    # Prefix-sum averaging can put a box that fills the crop just above one.
+    features = np.column_stack((counts, face_counts / counts, np.clip(area, 0, 1), gaps, attention))
     availability = np.where(face_counts == 0, 0, np.where(face_counts == counts, 2, 1))
     return Stage(ids, sample_ids, inverse, targets, features, availability, scored_face > 0, candidates, losses, identity)
 
