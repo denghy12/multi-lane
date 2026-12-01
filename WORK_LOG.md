@@ -1,3 +1,11 @@
+## 2026-12-01 对称 tanh 已通过 Task 6 真实复现
+
+Task 6 的前 5 轮逐项复现原分支损失、训练次数、延后名单，300 步原分段分数通过对照检查。真实单任务结果同步到 output/d9_tanh_ablation/seed1/fit/task6.json，Val 诊断位于 task6_val_diagnostic.json。会话继续执行八阶段。
+
+## 2026-12-01 未见 TRAIN 图学习比例的对称 tanh 对照
+
+新分支 codex/d9-tanh-ablation，提交 f217e02，以 Git 同步到服务器独立 worktree multi-lane-main-d9-tanh-ablation。12 月 1 日 10:01 在 GPU 0 启动 scripts/emotic/run_d9_tanh_ablation.sh，先复现 Task 6。代码已完成 Python 编译、Bash 语法和 Git diff 检查；真实复现按轮校验原样本次数、更新预算、各项训练 loss、原分段组分数。会话 ml_d9_tanh_ablation_20261201，日志 logs/d9_tanh_ablation/seed1。
+
 ## 2026-11-30 20:44 第 7 轮联合训练正式启动
 
 首轮真实预检的实际样本校验发现单卡未应用延后排程。补上同种子原行顺序与替换映射后，六项 Linux 测试和两个任务的真实预检通过，两任务只在约定轮次发生联合更新。已核对比例变化、非零梯度、Validation 封存和 Test 预测校验，预检结果同步本地。运行会话 ml_d9_delayed_joint_20261130，输出 output/d9_delayed_joint/seed1，日志 logs/d9_delayed_joint/seed1。
