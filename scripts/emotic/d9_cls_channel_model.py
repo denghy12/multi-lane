@@ -50,8 +50,8 @@ class Fusion(nn.Module):
 
     def _image_inputs(self, projected, mask, owners, num_images):
         counts = torch.bincount(owners, minlength=num_images).to(projected.dtype)
-        face_counts = counts.new_zeros(num_images).index_add_(0, owners, mask.to(counts.dtype))
-        totals = projected.new_zeros(num_images, N_VIEWS, FEATURE_DIM).index_add_(0, owners, projected)
+        face_counts = counts.new_zeros((num_images,)).index_add_(0, owners, mask.to(counts.dtype))
+        totals = projected.new_zeros((num_images, N_VIEWS, FEATURE_DIM)).index_add_(0, owners, projected)
         # Distribute Full/Person evidence over all people. Face is averaged only
         # over the people whose input includes a usable matched face.
         divisors = torch.stack((counts, counts, face_counts), dim=1).clamp_min(1)
