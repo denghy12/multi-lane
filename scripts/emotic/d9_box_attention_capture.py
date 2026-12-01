@@ -11,6 +11,7 @@ from PIL import Image
 import torch
 from torch.utils.data import DataLoader
 
+from multi_lane.track_a.final_patch_fusion import roster_mean
 from multi_lane.track_a.openai_clip_loader import sha256_file
 from multi_lane.track_a.paired_transforms import PairedFullPersonTransform
 from multi_lane.track_a.r1_crossvit_experiment import single_thread_worker
@@ -18,7 +19,7 @@ from multi_lane.track_a.runner import set_seed, task_indices
 from scripts.emotic.d9_a_eight_eval import read, require_digest
 from scripts.emotic.d9_attention_capture import CFG, observe
 from scripts.emotic.d9_fill_image_source import assert_train_roles, native_scores
-from scripts.emotic.d9_image_gate_extract import OriginalImages, group_key
+from scripts.emotic.d9_image_gate_extract import OriginalImages, group_key, keep_images, pack_images
 from scripts.emotic.d9_summary_readout import save_npz
 from scripts.emotic.evaluate_d9_relation import VIEWS, write_json
 from scripts.emotic.run_d9_relation_training import load_evaluation_model
@@ -62,15 +63,16 @@ class FullBoxImages(OriginalImages):
         resize, *remaining_transforms = self.transforms['full'].transforms
         resized = resize(image)
         rows = self.rows[index]
-        coverages = [patch_coverage(self.body_bboxes[row], image.size, resized.size) for row in rows]
         full = resized
         for transform in remaining_transforms:
             full = transform(full)
-        # Identical Full pixels and native weights for all targets in this image
-        # let us average their coverages before computing the attention mass.
-        coverage = torch.stack(coverages).mean(dim=0)
-        face_count = sum(self.face_reliable[row] for row in rows)
-        return name, full, coverage, len(rows), face_count
+        person = torch.stack([self.transforms['person'](self._crop_person(image, self.body_bboxes[row]))
+                              for row in rows])
+        face = torch.stack([self.transforms['face'](self._crop_face(image, row)) for row in rows])
+        reliable = torch.tensor([self.face_reliable[row] for row in rows], dtype=torch.bool)
+        coverage = torch.stack([patch_coverage(self.body_bboxes[row], image.size, resized.size)
+                                for row in rows])
+        return name, full, person, face, reliable, coverage
 
 
 def scored_rows(native, data, split, smoke, source):
@@ -148,42 +150,66 @@ def capture(split, smoke=False):
     if split == 'train':
         assert_train_roles(source, data.names)
 
-    loader = DataLoader(data, batch_size=BATCH, num_workers=2, shuffle=False, prefetch_factor=1,
-                        worker_init_fn=single_thread_worker)
-    branch = load_evaluation_model(source, TASK).branches['full'].requires_grad_(False).eval()
-    names, counts, reliable_counts, areas, attention = [], [], [], [], []
-    for ids, full, coverage, people, faces in loader:
-        pixels = full.cuda()
-        reads = {}
-        with torch.autocast('cuda'):
-            reference = branch.current_logits(pixels) if not names else None
-            with patch.object(branch, '_lane_block', observe(branch._lane_block, reads)):
-                logits = branch.current_logits(pixels)
-            if reference is not None:
-                torch.testing.assert_close(logits, reference, rtol=0, atol=0)
-        if set(reads) != {TASK} or reads[TASK].shape != coverage.shape:
-            raise ValueError('Missing native Task 0 Full Selector weights')
-        spatial = reads[TASK].cpu().double()
-        if not torch.isfinite(spatial).all() or (spatial < 0).any():
-            raise ValueError('Invalid native attention map')
-        torch.testing.assert_close(spatial.sum(-1), torch.ones(len(ids), dtype=spatial.dtype), rtol=0, atol=2e-6)
+    loader = DataLoader(data, batch_sampler=pack_images(map(len, data.rows), BATCH), num_workers=2,
+                        prefetch_factor=1, collate_fn=keep_images, worker_init_fn=single_thread_worker)
+    model = load_evaluation_model(source, TASK).requires_grad_(False).eval()
+    branch = model.branches['full']
+    names, counts, reliable_counts, areas, attention, logit_gaps = [], [], [], [], [], []
+    for groups in loader:
+        ids, full, person, face, masks, coverage = zip(*groups)
+        people = torch.tensor([len(mask) for mask in masks])
+        owners = torch.repeat_interleave(torch.arange(len(ids)), people)
+        full, person, face = torch.stack(full), torch.cat(person), torch.cat(face)
+        reliable, coverage = torch.cat(masks), torch.cat(coverage)
         area = coverage.mean(dim=1)
-        mass = (spatial * coverage).sum(dim=1)
-        areas.append(area)
-        attention.append(mass - area)
+        box_parts, gap_parts = [], []
+        for start in range(0, len(reliable), BATCH):
+            rows = slice(start, start + BATCH)
+            pixels = dict(full=full[owners[rows]].cuda(), person=person[rows].cuda(), face=face[rows].cuda())
+            inputs = {**pixels, **{f'evidence_{view}': pixels[view] for view in VIEWS},
+                      'evidence_face_reliable': reliable[rows].cuda()}
+            reads = {}
+            with torch.autocast('cuda'):
+                reference = model(inputs, sample_branch_only=True)['branches'] if not names and start == 0 else None
+                with patch.object(branch, '_lane_block', observe(branch._lane_block, reads)):
+                    logits = model(inputs, sample_branch_only=True)['branches']
+                if reference is not None:
+                    for view in VIEWS:
+                        torch.testing.assert_close(logits[view], reference[view], rtol=0, atol=0)
+            if set(reads) != {TASK} or reads[TASK].shape != coverage[rows].shape:
+                raise ValueError('Missing native Task 0 Full Selector weights')
+            spatial = reads[TASK].cpu().double()
+            if not torch.isfinite(spatial).all() or (spatial < 0).any():
+                raise ValueError('Invalid native attention map')
+            torch.testing.assert_close(spatial.sum(-1), torch.ones_like(area[rows]), rtol=0, atol=2e-6)
+            mass = (spatial * coverage[rows]).sum(dim=1)
+            box_parts.append(mass - area[rows])
+            branch_scores = torch.stack([logits[view].float() for view in VIEWS], dim=-1)
+            if not torch.isfinite(branch_scores).all():
+                raise ValueError('Invalid Task 0 logits in the complete roster')
+            probabilities = branch_scores.sigmoid()
+            gap_parts.append((probabilities[..., 1:] - probabilities[..., :1]).abs().mean(dim=1).cpu().double())
+
+        gaps = torch.cat(gap_parts)
+        logit_gaps.append(torch.cat((roster_mean(gaps[:, :1], people),
+                                     roster_mean(gaps[:, 1:], people, reliable)), dim=1))
+        areas.append(roster_mean(area[:, None], people).squeeze(1))
+        attention.append(roster_mean(torch.cat(box_parts)[:, None], people).squeeze(1))
         names.extend(ids)
         counts.append(people)
-        reliable_counts.append(faces)
+        reliable_counts.append(torch.tensor([int(mask.sum()) for mask in masks]))
     if not names or names != data.names or names != sorted(set(names)):
         raise ValueError('Complete original-image order differs')
 
     counts = torch.cat(counts).numpy()
     reliable_counts = torch.cat(reliable_counts).numpy()
     save_npz(dest, image_ids=np.asarray(names), counts=counts, reliable_counts=reliable_counts,
-             area=torch.cat(areas).numpy(), box_attention=torch.cat(attention).numpy(), **scored)
+             area=torch.cat(areas).numpy(), box_attention=torch.cat(attention).numpy(),
+             logit_gaps=torch.cat(logit_gaps).numpy(), **scored)
     write_json(sidecar, dict(identity=identity, sha256=sha256_file(dest), images=len(names),
                              roster_people=int(counts.sum()), scored_people=len(scored['sample_ids']),
-                             first_batch_full_logits_identical_with_capture=True))
+                             logit_gap_order=['person_vs_full', 'reliable_face_vs_full'],
+                             first_batch_branch_logits_identical_with_capture=True))
     print(split, len(names), len(scored['sample_ids']), flush=True)
 
 
