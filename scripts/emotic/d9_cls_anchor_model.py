@@ -31,9 +31,10 @@ class AnchorFusion(nn.Module):
         super().__init__()
         weights = torch.as_tensor(weights, dtype=torch.float64, device='cpu').detach().clone()
         biases = torch.as_tensor(biases, dtype=torch.float64, device='cpu').detach().clone()
-        if (weights.shape != (N_VIEWS, N_LABELS, CLS_DIM) or biases.shape != (N_VIEWS, N_LABELS)
+        if (weights.ndim != 3 or weights.shape[0] != N_VIEWS or weights.shape[2] != CLS_DIM
+                or not 1 <= weights.shape[1] <= CLS_DIM or biases.shape != weights.shape[:2]
                 or not torch.isfinite(weights).all() or not torch.isfinite(biases).all()):
-            raise ValueError('Expected finite Task 0 affine heads in Full/Person/Face order')
+            raise ValueError('Expected finite native affine heads in Full/Person/Face order')
 
         u, singular_values, vh = torch.linalg.svd(weights[0], full_matrices=False)
         threshold = torch.finfo(weights.dtype).eps * CLS_DIM * singular_values[0]
@@ -50,7 +51,7 @@ class AnchorFusion(nn.Module):
 
         self.auxiliary = nn.ModuleList(nn.Sequential(
             nn.Linear(CLS_DIM, RANK, bias=False, dtype=torch.float64),
-            nn.Linear(RANK, N_LABELS, bias=False, dtype=torch.float64),
+            nn.Linear(RANK, weights.shape[1], bias=False, dtype=torch.float64),
         ) for _ in range(N_VIEWS - 1))
         for adapter in self.auxiliary:
             nn.init.zeros_(adapter[-1].weight)

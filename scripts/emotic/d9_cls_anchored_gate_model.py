@@ -7,7 +7,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from scripts.emotic.d9_cls_anchor_model import AnchorFusion, CLS_DIM, N_LABELS, N_VIEWS
+from scripts.emotic.d9_cls_anchor_model import AnchorFusion, CLS_DIM, N_VIEWS
 from scripts.emotic.d9_cls_linear_probe import FOLD_COUNT, SEED, make_folds, metrics
 
 
@@ -195,7 +195,7 @@ def _fit_path(mode, weights, biases, train, targets, checkpoints, held=None):
     return model.eval(), trace, scores
 
 
-def fit(mode, stage, weights, biases, smoke=False, folds=None):
+def fit(mode, stage, weights, biases, smoke=False, folds=None, score_fn=metrics):
     """Choose the step budget by pooled TRAIN fold predictions and refit in full."""
     if mode not in MODES:
         raise ValueError('Only the three learnable anchored gate modes are fitted')
@@ -204,7 +204,7 @@ def fit(mode, stage, weights, biases, smoke=False, folds=None):
     fixed, _ = baseline.forward_prepared(data)
     torch.testing.assert_close(fixed, data.reference, rtol=0, atol=1e-9)
     targets = torch.as_tensor(stage.targets, dtype=torch.float64, device='cpu')
-    if targets.shape != (len(data.aligned), N_LABELS) or not ((targets == 0) | (targets == 1)).all():
+    if targets.shape != (len(data.aligned), baseline.head_weights.shape[1]) or not ((targets == 0) | (targets == 1)).all():
         raise ValueError('Expected one binary target row per scored person')
     folds = make_folds(stage, smoke=smoke) if folds is None else np.asarray(folds)
     if (folds.shape != (len(data.image_means),) or folds.dtype.kind not in 'iu'
@@ -222,12 +222,12 @@ def fit(mode, stage, weights, biases, smoke=False, folds=None):
         _, _, predictions = _fit_path(mode, weights, biases, train, train_targets, checkpoints, held=held)
         for step in checkpoints:
             oof[step][held_rows.numpy()] = predictions[step]
-    quality = {step: metrics(stage, oof[step]) for step in checkpoints}
+    quality = {step: score_fn(stage, oof[step]) for step in checkpoints}
     selected = max(checkpoints, key=lambda step: (quality[step]['mAP'], -quality[step]['image_bce'], -step))
     model, trace, _ = _fit_path(mode, weights, biases, data, targets, (selected,))
     with torch.no_grad():
         logits, _ = model.forward_prepared(data)
     report = dict(selected_steps=selected, candidates=[dict(steps=step, oof_metrics=quality[step]) for step in checkpoints],
-                  oof_metrics=quality[selected], train_metrics=metrics(stage, logits.float().numpy()), bce=trace,
+                  oof_metrics=quality[selected], train_metrics=score_fn(stage, logits.float().numpy()), bce=trace,
                   trainable_parameters=sum(parameter.numel() for parameter in model.parameters()))
     return model, report, oof[selected]
