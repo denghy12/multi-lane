@@ -136,12 +136,16 @@ class AnchorGate(nn.Module):
         logits = self.log_prior + torch.cat((zeros, offsets), dim=1)
         return logits.softmax(dim=1).expand(n_images, N_VIEWS, CLS_DIM), offsets
 
-    def _readout(self, prepared, gate):
+    def fused_features(self, prepared, gate):
+        """Read each scored person's gated CLS before applying the Full head."""
         weights = gate[prepared.score_inverse]
         face = weights[:, 2:].masked_fill(~prepared.score_reliable[:, None, None], 0)
         weights = torch.cat((weights[:, :2], face), dim=1)
         weights = weights / weights.sum(dim=1, keepdim=True)
-        fused = (weights * prepared.aligned).sum(dim=1)
+        return (weights * prepared.aligned).sum(dim=1)
+
+    def _readout(self, prepared, gate):
+        fused = self.fused_features(prepared, gate)
         return F.linear(fused, self.head_weights[0], self.head_biases[0])
 
     def forward_prepared(self, prepared, gate_override=None):
