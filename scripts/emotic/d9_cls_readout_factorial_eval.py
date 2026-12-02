@@ -237,7 +237,7 @@ def run(split, smoke):
         heads = prior_eval.load_heads(train)
         gates, mean = gates_and_means(prior, heads)
         tuned = fit_readouts(directory, train, heads, gates, smoke)
-        summary = report(directory, split, validation, heads, gates, mean, tuned)
+        summary = report(directory, prior, split, validation, heads, gates, mean, tuned)
         write_json(lock, dict(code_sha256=code_digests(), prior_provenance=provenance,
                               files={name: sha256_file(directory / name) for name in SEALED_FILES}))
     else:
@@ -257,7 +257,7 @@ def run(split, smoke):
             trained = head_model.ResidualHead(heads[0][0], heads[1][0])
             trained.load_state_dict(parameters)
             tuned[name] = trained.eval()
-        summary = report(directory, split, test, heads, gates, mean, tuned)
+        summary = report(directory, prior, split, test, heads, gates, mean, tuned)
     print(split, {'contrasts_mAP': summary}, flush=True)
 
 
