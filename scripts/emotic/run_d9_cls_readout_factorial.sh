@@ -15,6 +15,6 @@ logs=logs/d9_cls_readout_factorial/seed1
 mkdir -p "$logs"
 
 {
-    python -u -m scripts.emotic.d9_cls_readout_factorial_eval val "${flags[@]}"
+    python -u -m scripts.emotic.d9_cls_readout_factorial_eval val "${flags[@]}" &&
     python -u -m scripts.emotic.d9_cls_readout_factorial_eval test "${flags[@]}"
 } 2>&1 | tee -a "$logs/$phase.log"
