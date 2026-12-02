@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+phase=${1:?usage: run_d9_cls_anchor.sh smoke|formal}
+case "$phase" in
+    smoke) options=(--smoke) ;;
+    formal) options=() ;;
+    *) echo "Unknown phase: $phase" >&2; exit 2 ;;
+esac
+
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+logs=logs/d9_cls_anchor/seed1
+mkdir -p "$logs"
+exec > >(tee -a "$logs/$phase.log") 2>&1
+
+python -u -m scripts.emotic.d9_cls_anchor_eval val "${options[@]}"
+python -u -m scripts.emotic.d9_cls_anchor_eval test "${options[@]}"
