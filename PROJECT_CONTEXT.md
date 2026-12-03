@@ -1,3 +1,7 @@
+## 2026-12-03 三视图图文可靠性八任务
+
+EMOTIC B5-C3 八任务的全 TRAIN 三路和旧 Full 头冻结。比较只用三路分数、额外读取各视图 CLIP 余弦的每人每类动作收益预测，两种预测供相同逐图逐维门控使用。 方案 `docs/d9_viewclip_eight_20261203.md`。
+
 ## 2026-11-29 原生 attention 与全 TRAIN 八阶段迁移完成
 
 seed1 两来源 Val/Test 已完成。按 Val 两边均选原生第十层 attention。全 TRAIN Val 43.5967/51.1072，Test 33.1720/40.2801，历史目标最终差 0.0050、阶段平均高 0.0718；同源固定 Test 33.2019/40.2847。90% attention Test 32.6783/39.9701。全量接收三路只换 attention 得 33.1728/40.2772，Person、Face 的局部方向分别 10/24、7/16 组相符，尚无稳定逐图增益。暂缓五折重训，优先检查 attention 与人物框位置的对应。128 组预测与逐类 AP 已复算，232 文件已同步本地并核对 SHA。实验分支 codex/d9-attention-transfer，结果 output/d9_attention_transfer/seed1，全文 docs/d9_attention_transfer_results_20261129.md。
