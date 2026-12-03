@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy.optimize import minimize
 from scipy.special import expit
-from sklearn.metrics import roc_auc_score
+from scipy.stats import rankdata
 import torch
 
 from multi_lane.track_a.openai_clip_loader import sha256_file
@@ -89,7 +89,14 @@ def evaluate(directory, split, rows, x, probabilities, smoke):
     # A whole-image score is shared by scored people of that original.
     solo_auc = {}
     for i, name in enumerate(LABELS):
-        solo_auc[name] = float(roc_auc_score(labels[:,i], x[inv,i])) if np.unique(labels[:,i]).size==2 else None
+        positive = labels[:, i].astype(bool)
+        positives = int(positive.sum())
+        negatives = len(positive) - positives
+        solo_auc[name] = None
+        if positives and negatives:
+            ranks = rankdata(x[inv, i], method='average')
+            wins = ranks[positive].sum() - positives * (positives + 1) / 2
+            solo_auc[name] = float(wins / (positives * negatives))
     report['whole_image_cosine_auc_scored_people'] = solo_auc
     arrays.update(image_ids=rows['image_ids'], sample_ids=rows['sample_ids'], inverse=inv, targets=labels,
                   text_cosine=x, calibrated_teacher=probabilities)
