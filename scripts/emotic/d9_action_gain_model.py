@@ -84,6 +84,8 @@ def fit_selector(x, gains, *, objective='gain_mse', steps=100, seed=1):
     divisor = torch.where(model.scale > 0, model.scale, torch.ones_like(model.scale))
     standardized = (targets - model.mean) / divisor
     model.temperature.copy_(targets.square().mean().sqrt().clamp_min(1e-12))
+    # The fixed menu is keep, eight Person actions, then eight Face actions.
+    unavailable = (x[:, -1:] == 0) & (torch.arange(ACTIONS)[None, :] >= 9)
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY)
     trace = []
@@ -95,7 +97,8 @@ def fit_selector(x, gains, *, objective='gain_mse', steps=100, seed=1):
         else:
             # Minimizing expected candidate BCE is equivalent to maximizing expected gain.
             # A single scale keeps relative gains of different actions and images intact.
-            probabilities = (model.score_outputs(raw) / model.temperature).softmax(dim=1)
+            preferences = model.score_outputs(raw) / model.temperature
+            probabilities = preferences.masked_fill(unavailable, -torch.inf).softmax(dim=1)
             loss = -(probabilities * (gains / model.temperature)).sum(1).mean()
         if not torch.isfinite(loss):
             raise ValueError('Non-finite selector loss')
