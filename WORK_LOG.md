@@ -1,3 +1,7 @@
+## 2026-12-03 Task 0 逐人各选与整图共选结果
+
+自 0339acb 分出 exp/d9-shared-action-oracle，在独立服务器工树以 a3370df 运行。三项单测、64 图预检及正式独立复算通过。固定／整图事后选／逐人事后选的 Validation mAP 为 61.7435／62.0752／62.1735，Test 为 54.5637／54.9860／55.0316；整图事后选的 20 次同条件换图 Test 均值为 54.5595。本地已校验 21 份正式、预检产物及日志。 报告 `docs/d9_shared_action_oracle_20261203.md`。
+
 ## 2026-12-03 Task 0 逐人选与整图共选
 
 本分支从八任务 PCA 正式版本 0339acb 创建。实现 ROI 完整名单与评分人物重放、基于 TRAIN 的动作锁定、Validation 后 Test、组内换图、原图重采样及独立重算。运行入口为 python -m scripts.emotic.d9_shared_action_oracle smoke 或 formal。
