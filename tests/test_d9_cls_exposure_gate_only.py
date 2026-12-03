@@ -31,12 +31,19 @@ def cohort():
 class GateOnlyComparisonTest(unittest.TestCase):
     def test_fit_updates_gate_keeps_cohort_pca_projection_and_heads(self):
         stage, heads = cohort()
+        stage.cls.requires_grad_()
+        for tensor in heads:
+            tensor.requires_grad_()
         initial = make_gate('full', heads, stage)
         with torch.no_grad():
             initial_logits, initial_weights = initial(stage)
             torch.testing.assert_close(initial_logits, anchored.native_reference(stage, heads),
                                        rtol=0, atol=1e-12)
-        fitted, _, train_means = fit_one(stage, heads, steps=3)
+        fitted, summary, train_means = fit_one(stage, heads, steps=3)
+        self.assertEqual(len(summary['train_bce']), 3)
+        self.assertAlmostEqual(summary['train_bce'][0], summary['startup']['image_bce'], places=7)
+        self.assertIsNone(stage.cls.grad)
+        self.assertTrue(all(tensor.grad is None for tensor in heads))
         learned = dict(fitted.named_parameters())
         self.assertEqual(set(learned), {'channel_basis', 'network.0.weight', 'network.0.bias',
                                         'network.2.weight', 'network.2.bias'})

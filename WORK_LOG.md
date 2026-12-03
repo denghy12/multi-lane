@@ -1,6 +1,6 @@
 ## 2026-12-03 冻结旧头的等量已见与未见配权对照
 
-从 d28e01c 创建独立实验分支 codex/d9-cls-exposure-gate。
+运行 90c5872，复用上轮配对与同一冻结 equal90 检查点，两组各 100 步。9 项单测、smoke、正式 Validation/Test 以及 400 次原图配对重采样完成。20 份产物与日志已回传核对。 记录 `docs/d9_cls_exposure_gate_only_20261203.md`。
 
 ## 2026-12-03 Task 0 第二阶段训练图暴露对照
 
