@@ -1,3 +1,7 @@
+## 2026-12-03 Task 0 逐人选与整图共选
+
+本分支从八任务 PCA 正式版本 0339acb 创建。实现 ROI 完整名单与评分人物重放、基于 TRAIN 的动作锁定、Validation 后 Test、组内换图、原图重采样及独立重算。运行入口为 python -m scripts.emotic.d9_shared_action_oracle smoke 或 formal。
+
 ## 2026-12-03 八任务 PCA 输入宽度对照
 
 已从 86146f3 创建独立分支 codex/d9-pca-width-eight，复用既有全 TRAIN 缓存。增加可复现拟合、累计评估、换图及独立重放。 报告 `docs/d9_pca_width_eight_20261203.md`。
