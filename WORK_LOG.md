@@ -1,6 +1,6 @@
 ## 2026-12-03 Task 0 第二阶段训练图暴露对照
 
-从 `4cb70c5` 建立 `codex/d9-cls-exposure`，记录同一 90% 三路 Task 0 原图级已见/未见配对协议。
+运行 `a5f0448`，分支 `codex/d9-cls-exposure`。7 项单测、真实 smoke、正式六组通过。Validation 封存后评估 Test，复核两套评估 mAP 与 BCE，完成 400 次原图配对重采样，36 份日志与产物回传并核对 SHA-256。未见组完整逐维本图/同类 TRAIN 均值/同组换图 Test mAP 为 50.1286/50.5699/50.4067。详细记录 `docs/d9_cls_exposure_20261203.md`。
 
 ## 2026-11-29 原生 attention 与全 TRAIN 八阶段迁移完成
 

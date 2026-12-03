@@ -50,6 +50,8 @@ class ExposureMatchingTest(unittest.TestCase):
     def test_only_smoke_may_drop_unseen_originals(self):
         stage = stage_fixture()
         exposure = np.array([False, False, True, False, False])
+        with self.assertRaisesRegex(ValueError, 'TRAIN metadata'):
+            match_roles(replace(stage, identity={'split': 'val'}), exposure)
         with self.assertRaisesRegex(ValueError, 'formal matching'):
             match_roles(stage, exposure)
         smoke = replace(stage, identity={'split': 'train', 'smoke': True})
