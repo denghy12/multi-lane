@@ -1,3 +1,7 @@
+## 2026-12-03 按图预测 Face 增权的预期收益与损失
+
+从 f6b57c0 建立独立实验分支 codex/d9-face-expected-gain。 记录 `docs/d9_face_expected_gain_20261203.md`。
+
 ## 2026-12-03 图文判断与增加 Face 权重
 
 运行版本 cc8f2f4，分支 codex/d9-clip-face-signal。7 项单测和 smoke 通过，496 张未见 TRAIN 分组五折校准、1642 张 Validation 封存、2446 张 Test 评估完成。独立复算动作和分组胜数，核验 35 份同步产物。 记录 `docs/d9_clip_face_signal_20261203.md`。
