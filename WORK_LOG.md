@@ -1,6 +1,6 @@
 ## 2026-12-03 图文判断与增加 Face 权重
 
-从 2f24e3e 建立独立实验分支 codex/d9-clip-face-signal。 记录 `docs/d9_clip_face_signal_20261203.md`。
+运行版本 cc8f2f4，分支 codex/d9-clip-face-signal。7 项单测和 smoke 通过，496 张未见 TRAIN 分组五折校准、1642 张 Validation 封存、2446 张 Test 评估完成。独立复算动作和分组胜数，核验 35 份同步产物。 记录 `docs/d9_clip_face_signal_20261203.md`。
 
 ## 2026-12-03 冻结旧头的等量已见与未见配权对照
 
