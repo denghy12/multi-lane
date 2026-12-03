@@ -1,6 +1,6 @@
 ## 2026-12-03 按图预测 Face 增权的预期收益与损失
 
-从 f6b57c0 建立独立实验分支 codex/d9-face-expected-gain。 记录 `docs/d9_face_expected_gain_20261203.md`。
+运行 115641e。7 项单测、smoke、正式五折嵌套校准与 Validation/Test 完成。400 次原图配对区间、200 次图文置换完成，独立复算选图与指标，23 份产物和日志同步并验 SHA-256。 记录 `docs/d9_face_expected_gain_20261203.md`。
 
 ## 2026-12-03 图文判断与增加 Face 权重
 
