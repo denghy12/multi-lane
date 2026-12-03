@@ -1,3 +1,7 @@
+## 2026-12-03 图文判断与增加 Face 权重
+
+从 2f24e3e 建立独立实验分支 codex/d9-clip-face-signal。 记录 `docs/d9_clip_face_signal_20261203.md`。
+
 ## 2026-12-03 冻结旧头的等量已见与未见配权对照
 
 运行 90c5872，复用上轮配对与同一冻结 equal90 检查点，两组各 100 步。9 项单测、smoke、正式 Validation/Test 以及 400 次原图配对重采样完成。20 份产物与日志已回传核对。 记录 `docs/d9_cls_exposure_gate_only_20261203.md`。
