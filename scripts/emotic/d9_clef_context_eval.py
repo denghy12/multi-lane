@@ -14,7 +14,7 @@ from scripts.emotic.d9_a_eight_eval import read, require_digest
 from scripts.emotic.d9_cls_anchored_gate_eval import gate_groups
 from scripts.emotic.d9_cls_anchored_gate_model import AnchorGate
 from scripts.emotic.d9_direction_permutation import batch_map
-from scripts.emotic.d9_oracle_metrics import image_means, metric_row
+from scripts.emotic.d9_classwise_gate_eval import metrics
 from scripts.emotic.d9_pca_width_eval import summarize_gate
 from scripts.emotic.d9_summary_readout import save_npz
 from scripts.emotic.evaluate_d9_relation import write_json
@@ -72,9 +72,12 @@ def measure(stage, outputs, draws):
     names, logits = zip(*outputs.items())
     packs = [v[None] if v.ndim == 2 else v for v in logits]
     bounds = np.r_[0, np.cumsum([len(v) for v in packs])]
-    scores = np.concatenate(packs).astype(np.float64)
-    loss = np.logaddexp(0., np.where(y == 1, -scores, scores)).mean(axis=2)
-    image_loss = image_means(loss.T, owners, sizes).T
+    scores = np.concatenate(packs).astype(np.float32)
+    logits64 = scores.astype(np.float64)
+    loss = np.logaddexp(0., np.where(y == 1, -logits64, logits64)).mean(axis=2)
+    sums = np.zeros((len(sizes), len(scores)), dtype=np.float64)
+    np.add.at(sums, owners, loss.T)
+    image_loss = (sums / sizes[:, None]).T
 
     def reduce(vector):
         return {name: float(vector[bounds[i]:bounds[i+1]].mean()) for i, name in enumerate(names)}
@@ -82,11 +85,10 @@ def measure(stage, outputs, draws):
     aps = batch_map(scores, y)
     losses = image_loss.mean(1)
     maps_by_method, bce_by_method = reduce(aps), reduce(losses)
-    main = {name: metric_row(outputs[name], y, bce_by_method[name]) for name in METHODS}
+    main = {name: metrics(stage, outputs[name]) for name in METHODS}
     for name in METHODS:
         np.testing.assert_allclose(main[name]['mAP'], maps_by_method[name], atol=1e-8, rtol=0)
-        np.testing.assert_allclose(np.mean(list(main[name]['class_AP'].values())),
-                                   maps_by_method[name], atol=1e-8, rtol=0)
+        np.testing.assert_allclose(main[name]['image_bce'], bce_by_method[name], atol=1e-10, rtol=0)
     swaps = {key: dict(mAP=maps_by_method[key], image_bce=bce_by_method[key],
                        mAP_each=aps[bounds[i]:bounds[i+1]].tolist())
              for i, key in enumerate(names) if key not in METHODS}
