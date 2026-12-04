@@ -1,3 +1,7 @@
+## 2026-12-04 全 TRAIN 门控与特征修正的八任务对照
+
+分支 exp/d9-cocoer-full-gate。可复用原八头 CLS 与原教师，先做旧两组逐人重放，再封存 Validation 和评估 Test。
+
 ## 2026-12-04 八任务 CocoER 特征修正
 
 exp/d9-cocoer-eight 完成源码等价更新的单测、真实 smoke、八头 TRAIN 拟合及封存后的 Validation/Test。独立复核 16 个评分队列、全部四组 mAP 和图均 BCE；160 个文件已同步并核对 SHA-256。Test 本人相对关闭 +0.2367 点，相对换人 +0.2377 点；换人组图均 BCE 略低。 [实验记录](docs/d9_cocoer_eight_20261204.md)。

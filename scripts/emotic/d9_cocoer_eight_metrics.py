@@ -13,7 +13,7 @@ PAIRS = (('own', 'off'), ('own', 'shuffled'), ('weighted', 'own'),
 BOOTSTRAP_SEED = 1
 
 
-def _align(heads):
+def _align(heads, fields=(*METHODS, 'teacher_prob')):
     if not 1 <= len(heads) <= len(TASK_SIZES):
         raise ValueError('Expected one prediction head per incremental task')
     ref = heads[0]
@@ -28,7 +28,7 @@ def _align(heads):
     valid = row_ids >= 0
     if len(set(row_ids[valid].tolist())) != valid.sum() or not np.isin(targets[valid], [0, 1]).all():
         raise ValueError('Official annotation indices must be unique with 26 binary targets')
-    scores = {k: [] for k in (*METHODS, 'teacher_prob')}
+    scores = {k: [] for k in fields}
     for task, head in enumerate(heads):
         source_ids = np.asarray(head['roster_ids'])
         if source_ids.shape != ids.shape:
@@ -70,33 +70,37 @@ def _teacher_counts(q, y):
     return result
 
 
-def _paired_bootstrap(z, y, owners, counts, loss, metrics, draws):
+def _paired_bootstrap(z, y, owners, counts, loss, metrics, draws, methods, contrasts):
     # Sample the same set of original images for every method, with all scored people
     # from each draw. Image-weighted BCE gives equal mass to each sampled original.
     groups = np.split(np.argsort(owners, kind='stable'), np.cumsum(counts)[:-1])
     rng = np.random.default_rng(BOOTSTRAP_SEED)
-    boot = np.empty((draws, len(METHODS), 2))
+    boot = np.empty((draws, len(methods), 2))
     for draw in range(draws):
         chosen = rng.integers(len(counts), size=len(counts))
         people = np.concatenate([groups[i] for i in chosen])
         boot[draw, :, 0] = batch_map(z[:, people], y[people])
         boot[draw, :, 1] = loss[:, chosen].mean(axis=1)
     result = {}
-    for new, old in PAIRS:
-        diffs = boot[:, METHODS.index(new)] - boot[:, METHODS.index(old)]
+    for name, coefficients in contrasts.items():
+        diffs = sum(weight * boot[:, methods.index(key)] for key, weight in coefficients.items())
         bounds = np.quantile(diffs, [.025, .975], axis=0)
-        result[new+'_minus_'+old] = {
-            k: dict(delta=metrics[new][k]-metrics[old][k], ci95=bounds[:, i].tolist())
-            for i, k in enumerate(('mAP', 'image_bce'))}
+        result[name] = {
+            metric: dict(delta=sum(w * metrics[key][metric] for key, w in coefficients.items()),
+                         ci95=bounds[:, i].tolist())
+            for i, metric in enumerate(('mAP', 'image_bce'))}
     return result
 
 
-def summarize(heads, draws=400):
+def summarize(heads, draws=400, *, methods=METHODS, contrasts=None, with_teacher=True):
     """Each head provides predictions for the entire visible roster of the same split."""
     if draws < 1:
         raise ValueError('At least one paired bootstrap draw is required')
-    images, targets, scores = _align(heads)
-    stacked = np.stack([scores[key] for key in METHODS]).astype(np.float64)
+    if contrasts is None:
+        contrasts = {new + '_minus_' + old: {new: 1., old: -1.} for new, old in PAIRS}
+    fields = (*methods, 'teacher_prob') if with_teacher else methods
+    images, targets, scores = _align(heads, fields)
+    stacked = np.stack([scores[key] for key in methods]).astype(np.float64)
     stages = []
     for task in range(len(heads)):
         width = sum(TASK_SIZES[:task+1])
@@ -110,17 +114,19 @@ def summarize(heads, draws=400):
         probs = torch.from_numpy(z).float().sigmoid().numpy()
         maps = batch_map(z, y)
         metrics = {}
-        for i, key in enumerate(METHODS):
+        for i, key in enumerate(methods):
             ap = {name: 100.*float(average_precision(values, labels))
                   for name, values, labels in zip(CLASS_ORDER, probs[i].T, y.T)}
             np.testing.assert_allclose(maps[i], np.mean(list(ap.values())), rtol=0, atol=1e-8)
             metrics[key] = dict(mAP=float(maps[i]), image_bce=float(loss[i].mean()), class_AP=ap)
-        stages.append(dict(task=task, width=width, images=len(originals), people=len(ix), metrics=metrics,
-                           teacher=_teacher_counts(scores['teacher_prob'][ix, :width], y)))
-    comparisons = _paired_bootstrap(z, y, owners, counts, loss, metrics, draws)
+        stage = dict(task=task, width=width, images=len(originals), people=len(ix), metrics=metrics)
+        if with_teacher:
+            stage['teacher'] = _teacher_counts(scores['teacher_prob'][ix, :width], y)
+        stages.append(stage)
+    comparisons = _paired_bootstrap(z, y, owners, counts, loss, metrics, draws, methods, contrasts)
     aggregate = {
         name: dict(final_mAP=metrics[name]['mAP'], final_image_bce=metrics[name]['image_bce'],
                    mean_stage_mAP=float(np.mean([s['metrics'][name]['mAP'] for s in stages])))
-        for name in METHODS}
+        for name in methods}
     return dict(stages=stages, aggregate=aggregate, final_comparisons=comparisons,
-                methods=list(METHODS), bootstrap_draws=draws, bootstrap_seed=BOOTSTRAP_SEED)
+                methods=list(methods), bootstrap_draws=draws, bootstrap_seed=BOOTSTRAP_SEED)
