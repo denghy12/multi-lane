@@ -1,6 +1,6 @@
 ## 2026-12-04 八任务 CocoER 特征修正
 
-新增实验分支 exp/d9-cocoer-eight，运行入口 bash scripts/emotic/run_d9_cocoer_eight.sh。检查服务器全部 8 个 equal90 检查点，准备 smoke、Validation 封存和 Test。
+exp/d9-cocoer-eight 完成源码等价更新的单测、真实 smoke、八头 TRAIN 拟合及封存后的 Validation/Test。独立复核 16 个评分队列、全部四组 mAP 和图均 BCE；160 个文件已同步并核对 SHA-256。Test 本人相对关闭 +0.2367 点，相对换人 +0.2377 点；换人组图均 BCE 略低。 [实验记录](docs/d9_cocoer_eight_20261204.md)。
 
 ## 2026-12-04 CocoER 官方特征更新对照
 
