@@ -1,6 +1,6 @@
 ## 2026-12-04 Task 0 背景遮挡线索与逐维门控
 
-已从全 TRAIN 排序损失实验创建独立分支 exp/d9-clef-context-gate。实现 Task 0 的遮挡捕获、同一数据上的门控对照、Validation/Test 以及同条件换图。 报告 `docs/d9_clef_context_gate_20261204.md`。
+Task 0 全 TRAIN 正式完成。几何测试、真实预检及 Validation/Test 独立复算通过，47 个结果和日志已同步校验。Test 2,446 张原图中，有 1,115 张可给门控提供成对遮挡线索。 报告 `docs/d9_clef_context_gate_20261204.md`。
 
 ## 2026-12-04 全 TRAIN 逐图逐维融合加入类别内排序
 
