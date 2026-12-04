@@ -16,7 +16,7 @@ from torch.nn import functional as F
 from scripts.emotic.d9_cocoer_operator import refine_batch
 
 
-def reference_from_source(directory, x, maps, q, lr):
+def reference_from_source(directory, x, maps, q, lr, apply_qp=True):
     from cvxopt import matrix, solvers
     solvers.options['show_progress'] = False
     models = (directory / 'models_sw.py').read_bytes()
@@ -44,6 +44,11 @@ def reference_from_source(directory, x, maps, q, lr):
             direction_b.append(bias_grad_final.detach().clone())
             updated.append(torch.stack([self.cls_HFE_ctx(x_ctx_f), self.cls_HFE_body(x_body_f), self.cls_HFE_head(x_head_f)]).squeeze(1).detach())
             # zero grad''')
+    if not apply_qp:
+        # Control: preserve the measured QP but disable its writes to the
+        # prediction-layer weights and biases, leaving the first affine step intact.
+        body = body.replace('bias_grad_final * inside_lr', '0 * bias_grad_final * inside_lr')
+        body = body.replace('                    grad_final * inside_lr', '                    0 * grad_final * inside_lr')
     local_maps = copy.deepcopy(maps).requires_grad_(True)
     obj = SimpleNamespace(cls_HFE_ctx=local_maps[0], cls_HFE_body=local_maps[1], cls_HFE_head=local_maps[2],
                           vocabulary_informed_output=lambda _: (torch.logit(q), None),
@@ -99,9 +104,15 @@ class OperatorTest(unittest.TestCase):
             errors = {}
             for key, value in original.items():
                 current = actual[key] if key in actual else actual['diagnostics'][key]
-                errors[key] = (current-value).abs().max().item()
-                torch.testing.assert_close(current, value, atol=tolerance, rtol=tolerance)
-            print(f'Pinned CocoER vs port {dtype}: {errors}', flush=True)
+                errors[key] = (current.double()-value.double()).abs().max().item()
+                torch.testing.assert_close(current.double(), value.double(), atol=tolerance, rtol=tolerance)
+            no_qp = reference_from_source(Path(os.environ['D9_COCOER_UPSTREAM']), x, maps, q, 1., apply_qp=False)
+            hidden_diff = float((no_qp['after'] - original['after']).abs().max())
+            head_diff = float((no_qp['temporary_logits'] - original['temporary_logits']).abs().max())
+            self.assertEqual(hidden_diff, 0.)
+            self.assertGreater(head_diff, 1e-4)
+            print(f'Pinned CocoER vs port {dtype}: {errors}; disable shared classifier step: '
+                  f'hidden max change={hidden_diff}, temporary logits max change={head_diff}', flush=True)
 
 
 if __name__ == '__main__':
