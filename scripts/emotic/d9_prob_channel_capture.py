@@ -4,6 +4,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import numpy as np
+from scipy.io import loadmat
 import torch
 from torch.utils.data import DataLoader
 
@@ -23,13 +24,27 @@ FORMAL_COUNTS = {'train': (4817, 5353), 'val': (1642, 2285), 'test': (2446, 3142
 
 
 def read_label_rows(split):
-    inputs = input_paths()
-    source = EMOTIC(str(inputs.data_root.parent), train=split == 'train', eval_splits=(split,))
-    if list(source.classes) != list(CLASS_ORDER):
-        raise ValueError('Task 0 label vocabulary changed')
-    classes = task_indices(TASK)
-    return {person: (i, np.asarray([int(c in cats) for c in classes], dtype=np.float32))
-            for i, (person, cats) in enumerate(zip(source.sample_ids, source.targets))}
+    if split not in FORMAL_COUNTS:
+        raise ValueError(f'Unknown EMOTIC split: {split}')
+    # The 26-class order is locked. Only open the requested split of the MAT
+    # file; preserve EMOTIC's official per-person order and missing-label rule.
+    mat = loadmat(input_paths().data_root / 'CVPR17_Annotations.mat', squeeze_me=True,
+                  struct_as_record=False, variable_names=[split])
+    task_names = [CLASS_ORDER[c] for c in task_indices(TASK)]
+    vocabulary = set(CLASS_ORDER)
+    rows = {}
+    for item in EMOTIC._as_list(mat[split]):
+        for i, person in enumerate(EMOTIC._as_list(item.person)):
+            cats = set(EMOTIC._categories_from_person(person))
+            if not cats:
+                continue
+            if not cats <= vocabulary:
+                raise ValueError(f'Unknown EMOTIC annotation in {split}: {cats - vocabulary}')
+            name = EMOTIC._sample_id(split, item.folder, item.filename, i)
+            if name in rows:
+                raise ValueError(f'Duplicate annotated person: {name}')
+            rows[name] = (len(rows), np.asarray([c in cats for c in task_names], dtype=np.float32))
+    return rows
 
 
 def read_scored_targets(split):
