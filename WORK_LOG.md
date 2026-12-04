@@ -1,3 +1,7 @@
+## 2026-12-04 Task 0 从预训练重跑逐图逐维候选
+
+服务器独立工作树 `multi-lane-main-d9-prob-channel` 已启动 GPU 0 上的 Task 0 正式训练。seed 1，4,321 张分支训练图和 496 张留出 TRAIN 图。第一阶段小规模检查通过。入口为 `scripts/emotic/run_d9_prob_channel_stage1.sh` 和 `scripts/emotic/run_d9_prob_channel_stage2.sh`。
+
 ## 2026-12-03 训练图暴露与逐维动作收益的配对结果
 
 实验分支 exp/d9-gain-exposure，运行代码 697f4e3。使用匹配外 3,825 张已见原图建立共同 PCA 和候选，完成 496 对图的五折训练域对照、两个完整选择器、Validation 锁定、Test 及独立复算。四项单测、50 对图预检通过，本地已同步并核验 30 个产物及日志。未见减固定 Test mAP 为 +0.0028 点，配对区间 [−0.0483,+0.0447]。 报告 `docs/d9_gain_exposure_20261203.md`。
