@@ -1,6 +1,6 @@
 ## 2026-12-04 CocoER 官方特征更新对照
 
-创建 `exp/d9-cocoer-workspace`。入口 `bash scripts/emotic/run_d9_cocoer_workspace.sh`，相对输入来自上轮 d9_prob_channel 检查点和 d9_viewclip_eight 图文特征。使用作者要求的 cvxopt 1.3.0，输出及日志为 d9_cocoer_workspace。
+在 exp/d9-cocoer-workspace 完成 8 项测试、真实 smoke、正式同映射开关对照及 TRAIN 锁定的步长补充分析。本地与远端 22 个产物及日志的 SHA-256 一致。小步更新相对原坐标基准的 Test mAP 差 +0.3168（原图配对 95% 区间 +0.0752 至 +0.5997），Validation 差 +0.3568（−0.0447 至 +0.7596）。 报告见 [实验记录](docs/d9_cocoer_workspace_20261204.md)。
 
 ## 2026-12-04 Task 0 逐视图特征修正与软监督
 
