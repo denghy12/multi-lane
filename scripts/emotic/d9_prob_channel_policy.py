@@ -14,8 +14,8 @@ RULES = ('keep_common', 'upper_quartile', 'upper_half', 'positive')
 def probability_features(native_logits, reliable):
     native = np.asarray(native_logits, dtype=np.float64)
     reliable = np.asarray(reliable, dtype=bool)
-    if native.shape != (len(reliable), 5, 3) or not np.isfinite(native).all():
-        raise ValueError('Expected five finite Task 0 branch scores per view on the complete roster')
+    if native.ndim != 3 or native.shape[0] != len(reliable) or native.shape[1] < 1 or native.shape[2] != 3 or not np.isfinite(native).all():
+        raise ValueError('Expected finite task-specific branch scores per view on the complete roster')
     fixed, person, face = candidate_logits(native, reliable).transpose(1, 0, 2)
     return np.stack((fixed, person - fixed, face - fixed, np.broadcast_to(reliable[:, None], fixed.shape)), -1)
 
@@ -35,7 +35,7 @@ def expected_risk(logits, probabilities, owners, originals):
     z = np.asarray(logits, dtype=np.float64)
     q = np.asarray(probabilities, dtype=np.float64)
     owners = np.asarray(owners)
-    if (z.ndim != 3 or z.shape[1:] != (17, 5) or q.shape != (len(z), 5)
+    if (z.ndim != 3 or z.shape[1] != 17 or z.shape[2] < 1 or q.shape != (len(z), z.shape[2])
             or not np.isfinite(z).all() or not np.isfinite(q).all()
             or (q < 0).any() or (q > 1).any() or owners.shape != (len(z),)
             or not np.array_equal(np.unique(owners), np.arange(originals))):
@@ -112,7 +112,7 @@ def _threshold(rule, advantage):
 
 
 def _calibrate(features, labels):
-    return [calibrate(features[:, i], labels[:, i].astype(np.float64)) for i in range(5)]
+    return [calibrate(features[:, i], labels[:, i].astype(np.float64)) for i in range(labels.shape[1])]
 
 
 def fit_policy(block):
@@ -124,7 +124,7 @@ def fit_policy(block):
     features = probability_features(block['roster_native_logits'], block['roster_reliable'])
     folds = np.empty(size, int)
     folds[np.random.default_rng(1).permutation(size)] = np.arange(size) % 3
-    oof_logits = np.empty((len(features), 5), np.float64)
+    oof_logits = np.empty(features.shape[:2], np.float64)
     common = np.zeros(size, int)
     fold_sizes = []
     for k in range(3):

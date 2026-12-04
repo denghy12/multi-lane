@@ -21,7 +21,7 @@ def _invalid_inverse(inverse, n_images):
             or (inverse < 0).any() or (inverse >= n_images).any())
 
 
-def _metadata(stage):
+def _metadata(stage, labels=LABELS):
     ids = np.asarray(stage.image_ids)
     roster_inverse = np.asarray(stage.roster_inverse)
     roster_reliable = np.asarray(stage.roster_reliable)
@@ -37,15 +37,15 @@ def _metadata(stage):
             or (score_rows < 0).any() or (score_rows >= len(roster_inverse)).any()
             or not np.array_equal(roster_inverse[score_rows], scored_inverse)
             or not np.array_equal(roster_reliable[score_rows], scored_reliable)
-            or targets.shape != (len(scored_inverse), len(LABELS)) or not np.isin(targets, [0, 1]).all()):
-        raise ValueError('Expected a complete image roster, aligned Face flags, and binary Task 0 TRAIN labels')
+            or targets.shape != (len(scored_inverse), len(labels)) or not np.isin(targets, [0, 1]).all()):
+        raise ValueError('Expected a complete image roster, aligned Face flags, and binary TRAIN labels')
 
     n_images = len(ids)
     n_roster = np.bincount(roster_inverse, minlength=n_images)
     n_scored = np.bincount(scored_inverse, minlength=n_images)
     if not np.array_equal(n_roster, stage.counts) or (n_scored == 0).any():
         raise ValueError('Each matched image must have all roster rows and at least one scored person')
-    positives = np.zeros((n_images, len(LABELS)), dtype=np.int64)
+    positives = np.zeros((n_images, len(labels)), dtype=np.int64)
     np.add.at(positives, scored_inverse, targets.astype(np.int64))
     counts = np.column_stack((n_roster, np.bincount(roster_inverse[roster_reliable], minlength=n_images),
                               n_scored, np.bincount(scored_inverse[scored_reliable], minlength=n_images)))
@@ -117,19 +117,19 @@ def _subset(stage, selected):
                    counts=stage.counts[keep.numpy()])
 
 
-def _group_summary(values):
+def _group_summary(values, labels=LABELS):
     totals = [int(value) for value in values.sum(axis=0)]
     result = dict(images=len(values), **dict(zip(STRUCTURE, totals[:len(STRUCTURE)])),
-                  positives=dict(zip(LABELS, totals[len(STRUCTURE):])))
+                  positives=dict(zip(labels, totals[len(STRUCTURE):])))
     result['positive_person_rates'] = {name: value / result['scored_people'] for name, value in result['positives'].items()}
     return result
 
 
-def match_roles(stage, exposure):
+def match_roles(stage, exposure, labels=LABELS):
     """Build equally sized seen/unseen groups and a paired original-image audit."""
     if stage.identity.get('split') != 'train':
         raise ValueError('Exposure matching may only read TRAIN metadata')
-    values, scored_inverse, n_scored = _metadata(stage)
+    values, scored_inverse, n_scored = _metadata(stage, labels)
     roles = _by_image(exposure, scored_inverse, n_scored)
     ids = stage.image_ids
     seen = _stable_order(np.flatnonzero(roles), ids)
@@ -147,24 +147,25 @@ def match_roles(stage, exposure):
         raise RuntimeError('A matched original appeared in both groups')
 
     seen_values, unseen_values = values[matched_seen], values[matched_unseen]
-    seen_summary, unseen_summary = _group_summary(seen_values), _group_summary(unseen_values)
+    seen_summary, unseen_summary = _group_summary(seen_values, labels), _group_summary(unseen_values, labels)
     diff = seen_values - unseen_values
     absolute = abs(diff)
     count = len(STRUCTURE)
+    covariates = (*STRUCTURE, *(f"positive_{name}" for name in labels))
     balance = dict(
         exact_structure_pairs=int((absolute[:, :count] == 0).all(axis=1).sum()),
         exact_label_count_pairs=int((absolute[:, count:] == 0).all(axis=1).sum()),
         exact_all_pairs=int((absolute == 0).all(axis=1).sum()),
-        seen_minus_unseen_total=dict(zip(COVARIATES, diff.sum(axis=0).tolist())),
-        mean_pair_abs_difference=dict(zip(COVARIATES, absolute.mean(axis=0).tolist())),
-        max_pair_abs_difference=dict(zip(COVARIATES, absolute.max(axis=0).tolist())),
+        seen_minus_unseen_total=dict(zip(covariates, diff.sum(axis=0).tolist())),
+        mean_pair_abs_difference=dict(zip(covariates, absolute.mean(axis=0).tolist())),
+        max_pair_abs_difference=dict(zip(covariates, absolute.max(axis=0).tolist())),
         seen_minus_unseen_positive_person_rate={
             name: seen_summary['positive_person_rates'][name] - unseen_summary['positive_person_rates'][name]
-            for name in LABELS
+            for name in labels
         },
     )
     report = dict(
-        seed=SEED, split='train', smoke=smoke, covariates=list(COVARIATES),
+        seed=SEED, split='train', smoke=smoke, covariates=list(covariates),
         objective=['maximize exact roster and Face counts', 'maximize exact all-covariate pairs',
                    'minimize total absolute count differences'],
         pools={'seen_images': len(seen), 'unseen_images': len(unseen), 'selected_pairs': len(pairs),

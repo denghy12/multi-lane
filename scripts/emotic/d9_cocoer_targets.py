@@ -15,7 +15,7 @@ from scripts.emotic.d9_viewclip_capture import PROMPTS
 from scripts.emotic.d9_viewclip_eight_run import clip_table
 
 
-def _cosines(clip_root, split, sample_ids, reliable):
+def _cosines(clip_root, split, sample_ids, reliable, task=0):
     directory = Path(clip_root)
     table_info = read(directory / f'{split}_clip.json')
     seal_path = directory / 'validation_seal.json'
@@ -37,7 +37,7 @@ def _cosines(clip_root, split, sample_ids, reliable):
         positions.append(offsets[person])
     faces = table_face[positions]
     np.testing.assert_array_equal(faces, reliable)
-    cos = table_cos[positions][:, :, list(task_indices(0))].transpose(0, 2, 1).astype(np.float64)
+    cos = table_cos[positions][:, :, list(task_indices(task))].transpose(0, 2, 1).astype(np.float64)
     return cos, faces
 
 

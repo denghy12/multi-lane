@@ -1,3 +1,7 @@
+## 2026-12-04 八任务 CocoER 特征修正
+
+新增实验分支 exp/d9-cocoer-eight，运行入口 bash scripts/emotic/run_d9_cocoer_eight.sh。检查服务器全部 8 个 equal90 检查点，准备 smoke、Validation 封存和 Test。
+
 ## 2026-12-04 CocoER 官方特征更新对照
 
 在 exp/d9-cocoer-workspace 完成 8 项测试、真实 smoke、正式同映射开关对照及 TRAIN 锁定的步长补充分析。本地与远端 22 个产物及日志的 SHA-256 一致。小步更新相对原坐标基准的 Test mAP 差 +0.3168（原图配对 95% 区间 +0.0752 至 +0.5997），Validation 差 +0.3568（−0.0447 至 +0.7596）。 报告见 [实验记录](docs/d9_cocoer_workspace_20261204.md)。

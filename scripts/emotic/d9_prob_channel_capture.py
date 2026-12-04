@@ -23,14 +23,14 @@ TASK = 0
 FORMAL_COUNTS = {'train': (4817, 5353), 'val': (1642, 2285), 'test': (2446, 3142)}
 
 
-def read_label_rows(split):
+def read_label_rows(split, class_indices=None):
     if split not in FORMAL_COUNTS:
         raise ValueError(f'Unknown EMOTIC split: {split}')
     # The 26-class order is locked. Only open the requested split of the MAT
     # file; preserve EMOTIC's official per-person order and missing-label rule.
     mat = loadmat(input_paths().data_root / 'CVPR17_Annotations.mat', squeeze_me=True,
                   struct_as_record=False, variable_names=[split])
-    task_names = [CLASS_ORDER[c] for c in task_indices(TASK)]
+    task_names = [CLASS_ORDER[c] for c in (task_indices(TASK) if class_indices is None else class_indices)]
     vocabulary = set(CLASS_ORDER)
     rows = {}
     for item in EMOTIC._as_list(mat[split]):
@@ -77,7 +77,7 @@ def compute_views(model, pixels, flags):
         def hook(head, args, original):
             values = args[0].float()
             if values.shape[1:] != (1, 512):
-                raise ValueError(f'Invalid {name} Task 0 classifier input')
+                raise ValueError(f'Invalid {name} single-lane classifier input')
             tokens[name] = values[:, 0]
             # Reuse the native trained classifier in FP32 to prevent FP16 logit
             # rounding from obscuring parity checks of the same 512 input values.
