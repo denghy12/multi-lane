@@ -1,6 +1,6 @@
 ## 2026-12-04 全 TRAIN 门控与特征修正的八任务对照
 
-分支 exp/d9-cocoer-full-gate。可复用原八头 CLS 与原教师，先做旧两组逐人重放，再封存 Validation 和评估 Test。
+真实预检通过，正式 Validation 封存后完成 Test。旧两组八阶段的逐类 AP 和 mAP 完全重放，图文提示逐人一致，14 个文件已回传并核验。 [实验报告](docs/d9_cocoer_full_gate_20261204.md)。
 
 ## 2026-12-04 八任务 CocoER 特征修正
 
