@@ -35,23 +35,23 @@ def _ranking_changes(before, after, labels):
                 tied_after=int(counts[:, 1].sum()))
 
 
-def evaluate(block, predictions, draws=400):
+def evaluate(block, predictions, draws=400, *, method_names=METHODS, pairs=PAIRS):
     labels = np.asarray(block['labels'])
     ids = np.asarray(block['image_ids'])
     sample_ids = np.asarray(block['sample_ids'])
     owners = np.asarray(block['inverse'])
     score_rows = np.asarray(block['score_rows'])
-    if (set(predictions) != set(METHODS) or labels.shape != (len(sample_ids), 5) or
+    if (set(predictions) != set(method_names) or labels.shape != (len(sample_ids), 5) or
             not np.isin(labels, [0, 1]).all() or len(np.unique(sample_ids)) != len(sample_ids) or
             len(np.unique(ids)) != len(ids) or not len(ids) or owners.shape != (len(labels),) or
             owners.dtype.kind not in 'iu' or not np.array_equal(np.unique(owners), np.arange(len(ids))) or
             draws < 1):
-        raise ValueError('Expected three methods on the same complete Task 0 scoring roster')
+        raise ValueError('Expected paired methods on the same complete Task 0 scoring roster')
     np.testing.assert_array_equal(np.asarray(block['roster_ids'])[score_rows], sample_ids)
     np.testing.assert_array_equal(np.asarray(block['roster_inverse'])[score_rows], owners)
 
-    logits = np.stack([np.asarray(predictions[name], dtype=np.float64) for name in METHODS])
-    if logits.shape != (3, len(labels), 5) or not np.isfinite(logits).all():
+    logits = np.stack([np.asarray(predictions[name], dtype=np.float64) for name in method_names])
+    if logits.shape != (len(method_names), len(labels), 5) or not np.isfinite(logits).all():
         raise ValueError('All methods must return five finite logits per scored person')
     # Use the same float32 sigmoid as the official AP, including ties from saturation.
     probabilities = torch.from_numpy(logits).float().sigmoid().double().numpy()
@@ -59,14 +59,14 @@ def evaluate(block, predictions, draws=400):
     image_loss = np.stack([image_means(np.logaddexp(0., np.where(labels, -z, z)).mean(1),
                                        owners, counts) for z in logits])
     methods = {name: metric_row(logits[i], labels, image_loss[i].mean())
-               for i, name in enumerate(METHODS)}
+               for i, name in enumerate(method_names)}
     for method in methods.values():
         np.testing.assert_allclose(np.mean(list(method['class_AP'].values())), method['mAP'], atol=1e-8, rtol=0)
 
     # Sampling original IDs retains all scored people on each drawn image, including duplicates.
     groups = np.split(np.argsort(owners, kind='stable'), np.cumsum(counts)[:-1])
     rng = np.random.default_rng(1)
-    bootstrap = np.empty((draws, len(METHODS), 2))
+    bootstrap = np.empty((draws, len(method_names), 2))
     for draw in range(draws):
         originals = rng.integers(len(ids), size=len(ids))
         people = np.concatenate([groups[i] for i in originals])
@@ -74,8 +74,8 @@ def evaluate(block, predictions, draws=400):
         bootstrap[draw, :, 1] = image_loss[:, originals].mean(1)
 
     comparisons = {}
-    for new, old in PAIRS:
-        new_idx, old_idx = METHODS.index(new), METHODS.index(old)
+    for new, old in pairs:
+        new_idx, old_idx = method_names.index(new), method_names.index(old)
         deltas = bootstrap[:, new_idx] - bootstrap[:, old_idx]
         low, high = np.quantile(deltas, [.025, .975], axis=0)
         metrics = {}

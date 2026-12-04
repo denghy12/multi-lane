@@ -1,3 +1,7 @@
+## 2026-12-04 CocoER 官方特征更新对照
+
+创建 `exp/d9-cocoer-workspace`。入口 `bash scripts/emotic/run_d9_cocoer_workspace.sh`，相对输入来自上轮 d9_prob_channel 检查点和 d9_viewclip_eight 图文特征。使用作者要求的 cvxopt 1.3.0，输出及日志为 d9_cocoer_workspace。
+
 ## 2026-12-04 Task 0 逐视图特征修正与软监督
 
 在独立分支完成四项测试、真实预检、正式训练与 Val/Test，基准与历史逐人 logits 最大差不足 3e-15。两组残差都改善同批 TRAIN mAP，却在独立数据上低于原模型。结果和日志已同步并核验。 报告 `docs/d9_residual_teacher_20261204.md`。
