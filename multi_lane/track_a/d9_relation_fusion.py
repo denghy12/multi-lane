@@ -272,7 +272,10 @@ class D9RelationFusion(nn.Module):
         self._configure_gates(task)
 
     def forward(self, inputs, *, all_seen=False, sample_gate_only=False, sample_branch_only=False,
-                task10_probe=None, summary_tokens=None, final_tokens=None, task_final_tokens=None):
+                task10_probe=None, summary_tokens=None, final_tokens=None, task_final_tokens=None,
+                independent_branches=False):
+        if independent_branches and not sample_branch_only:
+            raise ValueError('Independent logits require the branch-only forward')
         current = self.current_task_id
         if current < 0:
             raise RuntimeError('Activate or restore a task before inference')
@@ -340,6 +343,11 @@ class D9RelationFusion(nn.Module):
                 if sample:
                     late_features[view] = features.detach()
 
+        if independent_branches:
+            columns = [slice(sum(self.task_sizes[:t]), sum(self.task_sizes[:t+1])) for t in lanes]
+            return dict(all_columns={v: scores[:, -1] for v, scores in lane_logits.items()},
+                        branches={v: torch.cat([scores[:, i, c] for i, c in enumerate(columns)], dim=1)
+                                  for v, scores in lane_logits.items()})
         names = {
             'multi': READOUTS,
             'direction': DIRECTION_READOUTS,
