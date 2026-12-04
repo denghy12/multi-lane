@@ -1,3 +1,7 @@
+## 2026-12-04 全 TRAIN 逐图逐维融合加入类别内排序
+
+在 `exp/d9-classwise-cls-gate` 用既有全 TRAIN 三路、投影与旧 Full 头，从同一初始值比较 BCE 门控和加入 Two-Way 类别内排序项的门控。原图级输入一致。 报告 `docs/d9_classwise_gate_20261204.md`。
+
 ## 2026-12-03 八任务 PCA 输入宽度对照
 
 从纯 CLS 的八阶段模型出发，固定／32／128／512 维按同一训练和评估协议进行比较。 报告 `docs/d9_pca_width_eight_20261203.md`。

@@ -1,3 +1,7 @@
+## 2026-12-04 全 TRAIN 逐图逐维融合加入类别内排序
+
+用 Task 0 做正式数据预检，再逐任务拟合两组门控。Validation 先锁，随后对比固定比例、BCE 门控、排序门控及各自的同条件换图。 报告 `docs/d9_classwise_gate_20261204.md`。
+
 ## 2026-12-03 八任务 PCA 输入宽度对照
 
 先核验旧 32 维基准，再拟合宽门控，封存 Validation 后评价 Test，复算并核验同步。 报告 `docs/d9_pca_width_eight_20261203.md`。
