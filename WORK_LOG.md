@@ -1,6 +1,6 @@
 ## 2026-12-04 Task 0 逐视图特征修正与软监督
 
-新建实验分支 `exp/d9-residual-teacher` 和入口 `scripts/emotic/run_d9_residual_teacher.sh`。冻结上轮概率选择器、三路、投影和 Full 头。新代码覆盖 CLIP 按原图三折校准、训练、同一评分人物的阶层对照及独立方向计数。
+在独立分支完成四项测试、真实预检、正式训练与 Val/Test，基准与历史逐人 logits 最大差不足 3e-15。两组残差都改善同批 TRAIN mAP，却在独立数据上低于原模型。结果和日志已同步并核验。 报告 `docs/d9_residual_teacher_20261204.md`。
 
 ## 2026-12-04 Task 0 从预训练重跑逐图逐维候选
 
