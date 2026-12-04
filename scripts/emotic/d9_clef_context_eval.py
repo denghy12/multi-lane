@@ -9,6 +9,7 @@ import torch
 from multi_lane.track_a.openai_clip_loader import sha256_file
 from scripts.emotic import d9_clef_context_capture as capture
 from scripts.emotic import d9_clef_context_fit as fit
+from scripts.emotic import d9_clef_context_diagnose as diagnose
 from scripts.emotic.d9_a_eight_eval import read, require_digest
 from scripts.emotic.d9_cls_anchored_gate_eval import gate_groups
 from scripts.emotic.d9_cls_anchored_gate_model import AnchorGate
@@ -110,7 +111,7 @@ def seal_identity(args):
                  'capture/val.npz', 'capture/val.json', 'val_context_diagnostic.json',
                  'val_predictions.npz', 'val_metrics.json')
     files = {name: sha256_file(args.out / name) for name in filenames}
-    modules = (__file__, capture.__file__, fit.__file__)
+    modules = (__file__, capture.__file__, fit.__file__, diagnose.__file__)
     return dict(files=files, code={Path(p).name: sha256_file(Path(p)) for p in modules},
                 source_seal=sha256_file(args.source / 'validation_seal.json'),
                 task0_train_seal=sha256_file(args.task0_source / 'validation_seal.json'),
