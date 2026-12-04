@@ -1,6 +1,6 @@
 ## 2026-12-04 全 TRAIN 逐图逐维融合加入类别内排序
 
-在 `exp/d9-classwise-cls-gate` 用既有全 TRAIN 三路、投影与旧 Full 头，从同一初始值比较 BCE 门控和加入 Two-Way 类别内排序项的门控。原图级输入一致。 报告 `docs/d9_classwise_gate_20261204.md`。
+完成全 TRAIN 逐图逐维门控的类别内排序对照。训练拟合改善没有扩大到 Validation/Test。最终 Test 上固定 33.1969、BCE 33.0092、BCE＋排序 32.9531。同条件换图的排序组为 33.0050。 报告 `docs/d9_classwise_gate_20261204.md`。
 
 ## 2026-12-03 八任务 PCA 输入宽度对照
 
