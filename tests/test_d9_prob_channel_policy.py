@@ -4,6 +4,7 @@ import numpy as np
 from scipy.special import expit
 
 from scripts.emotic import d9_prob_channel_policy as policy
+from scripts.emotic.d9_prob_channel_eval import evaluate
 
 
 def miniature(size=12):
@@ -57,6 +58,37 @@ class TestProbabilityPolicy(unittest.TestCase):
         np.testing.assert_array_equal(greedy, [1, 1, 1])
         np.testing.assert_array_equal(selected, [1, 0, 0])
         np.testing.assert_array_equal(policy._switch(risks, 0, None)[1], [0, 0, 0])
+
+    def test_evaluation_joins_scored_people_and_weights_originals_equally(self):
+        counts = np.array([1, 3, 2, 3])
+        owner = np.repeat(np.arange(len(counts)), counts)
+        rows = np.array([0, 1, 2, 5, 6, 7, 8])
+        rng = np.random.default_rng(4)
+        z = rng.normal(size=(len(owner), 17, 5))
+        y = rng.integers(2, size=(len(rows), 5))
+        risks = []
+        for i in range(len(counts)):
+            scored = owner[rows] == i
+            p = expit(z[rows[scored]])
+            labels = y[scored, None, :]
+            risks.append(-(labels*np.log(p) + (1-labels)*np.log1p(-p)).mean((0, 2)))
+        b = dict(image_ids=np.arange(len(counts)), roster_logits=z, score_rows=rows, labels=y,
+                 logits=z[rows], inverse=owner[rows], image_loss=np.array(risks),
+                 roster_n=counts, roster_reliable=np.ones(len(owner), bool), sample_ids=rows)
+        shared = 1
+        selected = np.array([2, 3, 4, 5])
+        estimated_gain = np.array([.03, .04, .01, .02])
+        decisions = dict(switched=np.full(len(counts), shared), greedy=selected, q_logits=z[:, 0],
+                         estimated_gain=estimated_gain)
+        result, predictions = evaluate(b, decisions, shared, draws=3)
+        np.testing.assert_array_equal(predictions['greedy_logits'], z[rows, selected[owner[rows]]])
+        expected = np.mean([risk[a] for risk, a in zip(risks, selected)])
+        self.assertAlmostEqual(result['methods']['greedy']['image_bce'], expected)
+        np.testing.assert_allclose(result['intervals']['policy']['BCE_minus_swap'], 0., atol=1e-12)
+        self.assertEqual(result['movable'], 2)
+        first = result['greedy_gain_quartiles_descending'][0]
+        self.assertEqual(first['predicted'], estimated_gain[1])
+        self.assertAlmostEqual(first['actual'], risks[1][shared] - risks[1][selected[1]])
 
 
 if __name__ == '__main__':
