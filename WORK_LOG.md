@@ -1,6 +1,6 @@
 ## 2026-12-04 Task 0 从预训练重跑逐图逐维候选
 
-服务器独立工作树 `multi-lane-main-d9-prob-channel` 已启动 GPU 0 上的 Task 0 正式训练。seed 1，4,321 张分支训练图和 496 张留出 TRAIN 图。第一阶段小规模检查通过。入口为 `scripts/emotic/run_d9_prob_channel_stage1.sh` 和 `scripts/emotic/run_d9_prob_channel_stage2.sh`。
+三路完成 30 轮、2,520 次更新，逐图跑完 1,642 张 Validation、2,446 张 Test。Test 原固定 / TRAIN 最佳共用 / 本图选择的 mAP 为 54.1500 / 54.1418 / 54.1310，图均 BCE 为 0.265963 / 0.265463 / 0.265227。正式产物已同步并核过 SHA-256。 报告 `docs/d9_prob_channel_20261204.md`。
 
 ## 2026-12-03 训练图暴露与逐维动作收益的配对结果
 
