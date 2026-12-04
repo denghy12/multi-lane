@@ -2,6 +2,11 @@
 import numpy as np
 
 
+def hard_prompt(probabilities):
+    """Use CocoER's strict float32 threshold independently on each sigmoid score."""
+    return np.asarray(probabilities, dtype=np.float32) > np.float32(.3)
+
+
 def teacher_class_gain(train_oof_prob, train_labels):
     """Estimate each hard prompt's TPR minus FPR on out-of-fold TRAIN people."""
     prob = np.asarray(train_oof_prob)
@@ -10,7 +15,7 @@ def teacher_class_gain(train_oof_prob, train_labels):
             or not np.isfinite(prob).all() or np.any((prob < 0) | (prob > 1))
             or not np.isin(labels, [0, 1]).all()):
         raise ValueError('Expected finite out-of-fold probabilities and matching binary labels')
-    prompt = prob > 0.3
+    prompt = hard_prompt(prob)
     positive = labels.astype(bool)
     pos_count = positive.sum(axis=0)
     neg_count = len(labels) - pos_count
@@ -83,7 +88,7 @@ def affine_logits(aligned, weights, head_weight, head_bias, teacher_prob, face_r
                 or a[~face[rows], 2].any()):
             raise ValueError('Expected finite CLS and normalized, face-masked gates')
         off[rows] = (a * h).sum(axis=1) @ w.T + b
-        target = (q[rows] > 0.3)[:, None, :]
+        target = hard_prompt(q[rows])[:, None, :]
         logits = h @ w.T + b
         probability = np.exp(-np.logaddexp(0., -logits))
         error = (probability - target) * np.where(target, pos_weight, neg_weight) * gain

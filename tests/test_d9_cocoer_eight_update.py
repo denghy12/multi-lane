@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from scripts.emotic.d9_cocoer_eight_update import (
-    affine_logits, shuffled_teacher_indices, teacher_class_gain,
+    affine_logits, hard_prompt, shuffled_teacher_indices, teacher_class_gain,
 )
 
 
@@ -31,7 +31,7 @@ class AffineCorrectionTest(unittest.TestCase):
             corrected = []
             for v, h in enumerate(views):
                 logits = np.dot(self.w, h) + self.b
-                y = self.q[i] > .3
+                y = self.q[i].astype(np.float32) > np.float32(.3)
                 pos = np.float32(1.) / np.log(np.float32(2.2))
                 dz = np.where(y, pos, np.float32(.0001)) * (1. / (1. + np.exp(-logits)) - y)
                 dh = self.w.T @ dz
@@ -74,6 +74,11 @@ class AffineCorrectionTest(unittest.TestCase):
 
 
 class TeacherTest(unittest.TestCase):
+    def test_strict_float32_threshold_matches_published_pseudo_label(self):
+        # A double-precision score slightly above .3 still rounds to the cutoff.
+        q = np.array([.3, .300000005, np.nextafter(np.float32(.3), np.float32(1.))])
+        np.testing.assert_array_equal(hard_prompt(q), [False, False, True])
+
     def test_paired_originals_and_face_status(self):
         ids = np.array(['a','a','a','b','c','c','a','a','b','b','c','d'])
         face = np.array([True] * 6 + [False] * 6)
