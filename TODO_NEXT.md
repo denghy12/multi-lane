@@ -1,3 +1,7 @@
+## 2026-12-05 全 TRAIN 第二阶段损失八任务对照
+
+先完成公式、Task 0 真实预检与旧基准回归，再跑八阶段。完成后核对两划分的逐类 AP、同条件换图、配对区间及本地回传校验。 方案 `docs/d9_full_train_loss_eight_20261205.md`。
+
 ## 2026-12-05 全 TRAIN 逐图逐维门控的 Task 0 损失对照
 
 本轮三种损失均未同时超过固定比例与同条件换图，保留 Task 0。下一次优先对照已见 CLS 与原图折外 CLS 上的 BCE 和加权 BCE，以检验全 TRAIN 暴露对配比学习的影响。 报告 `docs/d9_full_train_gate_loss_results_20261205.md`。

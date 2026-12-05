@@ -1,3 +1,7 @@
+## 2026-12-05 全 TRAIN 第二阶段损失八任务对照
+
+八阶段复测 ASL-4、加权 BCE、BCE 加排序保护，加上论文 DB Loss 和 Hill。各组复用同一套全 TRAIN 三路封存 CLS、projection 与旧 Full 头。本轮比较新原图上的 mAP，及本图相对换图的逐图收益。 方案 `docs/d9_full_train_loss_eight_20261205.md`。
+
 ## 2026-12-05 全 TRAIN 逐图逐维门控的 Task 0 损失对照
 
 Task 0 全 TRAIN 换损失已完成。Test mAP 固定 54.5637、原 BCE 54.3863、ASL-4 54.4895、加权 BCE 54.5384、排序保护 54.3567。加权 BCE 的 Test BCE 更低，本图 mAP 低于同条件换图。 报告 `docs/d9_full_train_gate_loss_results_20261205.md`。

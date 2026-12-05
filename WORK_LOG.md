@@ -1,3 +1,7 @@
+## 2026-12-05 全 TRAIN 第二阶段损失八任务对照
+
+新实验分支 `exp/d9-full-train-loss-eight`。拟用全 TRAIN CPU float64 同口径各头训练 100 步，Validation 封存后统一测试。已核对 DB 与 Hill 原论文和作者参数。 方案 `docs/d9_full_train_loss_eight_20261205.md`。
+
 ## 2026-12-05 全 TRAIN 逐图逐维门控的 Task 0 损失对照
 
 六组同初值和 100 步训练，BCE 参数逐项重放，四项专项测试、真实预检、Validation 封存、Test 和独立复算通过。58 个产物与日志已同步并核验 SHA-256。 报告 `docs/d9_full_train_gate_loss_results_20261205.md`。
