@@ -131,16 +131,28 @@ def verified_metrics(stage, scores, swapped):
     return results, swaps
 
 
-def compare_archive(archived, split, fixed, bce, mode):
+def compare_archive(anchored, archived, stage, split, fixed, bce, mode):
+    if mode == 'smoke':
+        # Smoke follows the original anchor capture's roster, which differs
+        # from the eight-task smoke subset used by the archived BCE.
+        path = anchored / f'{split}_predictions.npz'
+        if split == 'val':
+            require_digest(path, read(anchored / 'validation_seal.json')['files'][path.name])
+        with np.load(path, allow_pickle=False) as old:
+            np.testing.assert_array_equal(old['sample_ids'], stage.sample_ids)
+            error = float(np.max(np.abs(old['fixed_anchor_logits'] - fixed)))
+        np.testing.assert_allclose(error, 0, atol=1e-9, rtol=0)
+        return {'fixed_anchor': error}
     saved = read(archived / f'{split}_metrics.json')
     path = archived / f'{split}_predictions/task0.npz'
     require_digest(path, saved['stages'][0]['prediction_sha256'])
     with np.load(path, allow_pickle=False) as old:
+        for key, values in cohort_metadata(stage).items():
+            np.testing.assert_array_equal(old[key], values)
         errors = {'fixed_anchor': float(np.max(np.abs(old[FIXED] - fixed))),
                   'bce': float(np.max(np.abs(old['bce'] - bce)))}
     np.testing.assert_allclose(errors['fixed_anchor'], 0, atol=1e-9, rtol=0)
-    if mode == 'formal':
-        np.testing.assert_allclose(errors['bce'], 0, atol=1e-8, rtol=0)
+    np.testing.assert_allclose(errors['bce'], 0, atol=1e-8, rtol=0)
     return errors
 
 
@@ -167,7 +179,7 @@ def run(args):
     donors = torch.from_numpy(donors[1:])
     scores, swapped, checks = predict(stage, anchor.load_heads(stage), gates, patterns, donors, production=True)
     actual, swaps = verified_metrics(stage, scores, swapped)
-    archive = compare_archive(args.baseline, split, scores[FIXED], scores['full_seen'], mode)
+    archive = compare_archive(anchored, args.baseline, stage, split, scores[FIXED], scores['full_seen'], mode)
     draws = 12 if mode == 'smoke' else 400
     comparisons = bootstrap(stage, scores, swapped, draws)
     reference = gates['full_seen']
