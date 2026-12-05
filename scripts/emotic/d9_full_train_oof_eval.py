@@ -8,6 +8,7 @@ import torch
 
 from multi_lane.track_a.openai_clip_loader import sha256_file
 from scripts.emotic import d9_cls_anchored_gate_eval as anchor
+from scripts.emotic import d9_full_train_loss_eight_fit as historical
 from scripts.emotic import d9_full_train_oof_capture as capture
 from scripts.emotic import d9_full_train_oof_fit as fit
 from scripts.emotic.d9_a_eight_eval import read, require_digest
@@ -132,27 +133,22 @@ def verified_metrics(stage, scores, swapped):
 
 
 def compare_archive(anchored, archived, stage, split, fixed, bce, mode):
-    if mode == 'smoke':
-        # Smoke follows the original anchor capture's roster, which differs
-        # from the eight-task smoke subset used by the archived BCE.
-        path = anchored / f'{split}_predictions.npz'
-        if split == 'val':
-            require_digest(path, read(anchored / 'validation_seal.json')['files'][path.name])
-        with np.load(path, allow_pickle=False) as old:
-            np.testing.assert_array_equal(old['sample_ids'], stage.sample_ids)
-            error = float(np.max(np.abs(old['fixed_anchor_logits'] - fixed)))
-        np.testing.assert_allclose(error, 0, atol=1e-9, rtol=0)
-        return {'fixed_anchor': error}
-    saved = read(archived / f'{split}_metrics.json')
-    path = archived / f'{split}_predictions/task0.npz'
-    require_digest(path, saved['stages'][0]['prediction_sha256'])
+    # Evaluate against the same signed Task 0 CLS, because the cumulative
+    # eight-task capture used a different complete roster per encoder batch.
+    path = anchored / f'{split}_predictions.npz'
+    if split == 'val':
+        require_digest(path, read(anchored / 'validation_seal.json')['files'][path.name])
     with np.load(path, allow_pickle=False) as old:
-        for key, values in cohort_metadata(stage).items():
-            np.testing.assert_array_equal(old[key], values)
-        errors = {'fixed_anchor': float(np.max(np.abs(old[FIXED] - fixed))),
-                  'bce': float(np.max(np.abs(old['bce'] - bce)))}
-    np.testing.assert_allclose(errors['fixed_anchor'], 0, atol=1e-9, rtol=0)
-    np.testing.assert_allclose(errors['bce'], 0, atol=1e-8, rtol=0)
+        np.testing.assert_array_equal(old['sample_ids'], stage.sample_ids)
+        np.testing.assert_array_equal(old['image_ids'], stage.image_ids)
+        np.testing.assert_array_equal(old['targets'], stage.targets.numpy())
+        np.testing.assert_array_equal(old['reliable'], stage.reliable.numpy())
+        errors = {'fixed_anchor': float(np.max(np.abs(old['fixed_anchor_logits'] - fixed)))}
+    if mode == 'formal':
+        replay = historical.load_models(archived, 0, ('bce',))['bce']
+        old_logits, _ = replay(stage)
+        errors['bce_same_cls'] = float(np.max(np.abs(old_logits.numpy() - bce)))
+    np.testing.assert_allclose(list(errors.values()), 0, atol=1e-9, rtol=0)
     return errors
 
 
