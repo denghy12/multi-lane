@@ -1,3 +1,7 @@
+## 2026-12-05 全 TRAIN 折外 CLS 八任务对照
+
+预检后启动五折八任务整套流程，Validation 封存后评估 Test。主要比较折外和等量循环已见，以及本图、共用 TRAIN 均值和换图。 配置 `docs/d9_full_train_oof_eight_20261205.md`。
+
 ## 2026-12-05 Task 0 全 TRAIN 折外 CLS 对照
 
 Task 0 折外方案已超过固定和两套已见门控，可用折外组同条件 TRAIN 均值作为更强对照。在决定扩八任务前，复验折外组的整体收益，并用同条件均值与换图判断逐图逐维是否有额外 mAP 收益。 报告 `docs/d9_full_train_oof_cls_20261205.md`。
