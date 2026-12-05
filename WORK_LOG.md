@@ -1,6 +1,6 @@
 ## 2026-12-05 Task 0 全 TRAIN 折外 CLS 对照
 
-独立分支 `exp/d9-full-train-oof-cls` 从上一轮八任务结果创建。按原图平衡分五折，定义比较和复核协议。 方案 `docs/d9_full_train_oof_cls_20261205.md`。
+正式第一阶段 `48e6da0`，第二阶段评估 `aa55011`。GPU0–4 每折 30 轮、2,520 步，无 FP32 重试。16 项单测和五折端到端预检通过。Validation 封存后评估 Test，同一 Task 0 CLS 的固定和历史 BCE 分数逐值复现。独立复算 84 组存盘预测和 120 份主端点换图，188 个产物 SHA-256 校验通过。 报告 `docs/d9_full_train_oof_cls_20261205.md`。
 
 ## 2026-12-05 全 TRAIN 第二阶段损失八任务对照
 
