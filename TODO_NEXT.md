@@ -1,6 +1,6 @@
 ## 2026-12-05 全 TRAIN 逐图逐维门控的 Task 0 损失对照
 
-按 Task 0 方案完成真实预检和全量训练。Validation 锁定 ASL 及保护项后执行 Test，复核固定、本图、同条件换图和跨图正负人物翻转。 方案 `docs/d9_full_train_gate_loss_plan_20261205.md`。
+本轮三种损失均未同时超过固定比例与同条件换图，保留 Task 0。下一次优先对照已见 CLS 与原图折外 CLS 上的 BCE 和加权 BCE，以检验全 TRAIN 暴露对配比学习的影响。 报告 `docs/d9_full_train_gate_loss_results_20261205.md`。
 
 ## 2026-12-04 全 TRAIN 逐图逐维融合加入类别内排序
 

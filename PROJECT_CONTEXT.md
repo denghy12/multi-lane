@@ -1,6 +1,6 @@
 ## 2026-12-05 全 TRAIN 逐图逐维门控的 Task 0 损失对照
 
-用同一套冻结全 TRAIN 三路、projection 和旧 Full 头，比较固定比例、BCE、ASL、加权 BCE 和固定排序保护。 方案 `docs/d9_full_train_gate_loss_plan_20261205.md`。
+Task 0 全 TRAIN 换损失已完成。Test mAP 固定 54.5637、原 BCE 54.3863、ASL-4 54.4895、加权 BCE 54.5384、排序保护 54.3567。加权 BCE 的 Test BCE 更低，本图 mAP 低于同条件换图。 报告 `docs/d9_full_train_gate_loss_results_20261205.md`。
 
 ## 2026-12-04 全 TRAIN 逐图逐维融合加入类别内排序
 
