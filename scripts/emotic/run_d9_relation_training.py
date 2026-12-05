@@ -55,12 +55,17 @@ def make_model(config, device='cuda'):
             if branches:
                 branch.visual_encoder = branches['full'].visual_encoder
             branches[view] = branch
-        return D9RelationFusion(branches, config['mode'], config.get('fill_table_readouts', ())).to(device)
+        model = D9RelationFusion(branches, config['mode'], config.get('fill_table_readouts', ()))
+        if config.get('branches_only'):
+            model.gates = torch.nn.ModuleList()
+        return model.to(device)
 
 
 def snapshot(model):
-    return {'branches': {view: compact(branch) for view, branch in model.branches.items()},
-            'gates': {key: val.detach().cpu() for key, val in model.gates.state_dict().items()}}
+    state = {'branches': {view: compact(branch) for view, branch in model.branches.items()}}
+    if len(model.gates):
+        state['gates'] = {key: val.detach().cpu() for key, val in model.gates.state_dict().items()}
+    return state
 
 
 def restore(model, state, task):
@@ -68,7 +73,7 @@ def restore(model, state, task):
         mismatch = branch.load_state_dict(state['branches'][view], strict=False)
         if mismatch.unexpected_keys or any(not key.startswith('visual_encoder.') for key in mismatch.missing_keys):
             raise ValueError(f'{view} method parameters differ from checkpoint')
-    model.gates.load_state_dict(state['gates'], strict=True)
+    model.gates.load_state_dict(state.get('gates', {}), strict=True)
     model.restore_task(task)
 
 
@@ -196,8 +201,10 @@ class GateOptimizer:
 def losses(outputs, labels, valid, total_rows, valid_rows, classes, *, protect_branches=False):
     # Normalize each loss by its cohort over the entire logical batch. Gradients
     # of the accumulated microbatches then equal gradients of the unsplit batch.
-    fused_logits = outputs['fused'].detach() if protect_branches else outputs['fused']
-    fused = F.binary_cross_entropy_with_logits(fused_logits.float(), labels) * (len(labels) / total_rows)
+    fused = labels.new_zeros(())
+    if 'fused' in outputs:
+        fused_logits = outputs['fused'].detach() if protect_branches else outputs['fused']
+        fused = F.binary_cross_entropy_with_logits(fused_logits.float(), labels) * (len(labels) / total_rows)
     branch_bce, adapter_asl = [], []
     for view in VIEWS:
         logits, target = outputs['all_columns'][view], labels
@@ -233,7 +240,10 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
         piece = {k: value[start:stop].cuda(non_blocking=True) for k, value in images.items()}
         target = labels[start:stop].cuda(non_blocking=True).float()
         with torch.autocast('cuda', dtype=dtype) if precision != 'fp32' else nullcontext():
-            outputs = model(piece, sample_branch_only=True) if config['mode'] in SAMPLE_MODES else model(piece)
+            if config.get('branches_only'):
+                outputs = model(piece, sample_branch_only=True, independent_branches=True)
+            else:
+                outputs = model(piece, sample_branch_only=True) if config['mode'] in SAMPLE_MODES else model(piece)
             fused, bce, asl = losses(
                 outputs, target, piece['face_training_valid'], count, valid_count, classes,
                 protect_branches=config.get('protect_branches', False),
@@ -251,9 +261,10 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
         if config['mode'] == 'direction' and gate_opts:
             direction_inputs.append(torch.stack([outputs['branches'][v].detach() for v in VIEWS], -1))
             direction_centers.append(outputs['readouts']['center']['weights'][:, 0].detach())
-        weights = outputs['weights'][:, 0].detach()
-        weight_sum[0] += weights[~reliable].sum(0)
-        weight_sum[1] += weights[reliable].sum(0)
+        if 'weights' in outputs:
+            weights = outputs['weights'][:, 0].detach()
+            weight_sum[0] += weights[~reliable].sum(0)
+            weight_sum[1] += weights[reliable].sum(0)
     if config['mode'] == 'direction' and gate_opts:
         all_reliable = images['evidence_face_reliable'].cuda().reshape(-1).bool()
         benefits, valid = direction_benefits(torch.cat(direction_inputs), labels.cuda(), all_reliable,
@@ -300,7 +311,9 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
     if 'equal_updates' in config:
         from scripts.emotic.d9_equal_update_sampler import EqualUpdateSampler
         cfg = config['equal_updates']
-        requested = len(indices) + cfg['smoke_extra_examples'] if config['smoke'] else cfg['tasks'][str(task)]['examples']
+        requested = cfg['tasks'][str(task)]['examples']
+        if config['smoke'] and not config.get('branches_only'):
+            requested = len(indices) + cfg['smoke_extra_examples']
         sampler = EqualUpdateSampler(len(indices), requested, config['batch_size'], generator,
                                      config['seed'] + task*10_000, epoch)
     loader = DataLoader(data, batch_size=config['batch_size'], shuffle=sampler is None, sampler=sampler, generator=generator,
@@ -372,6 +385,9 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
                 [s/n for s in row] if n else None for row, n in zip(gate_sums, (seen-reliable, reliable))],
             'mean_batch_losses': dict(zip(('fused_bce', 'branch_bce_sum', 'adapter_asl_sum'), [s/updates for s in train_losses])),
             'seconds': time.monotonic()-start_time, 'peak_allocated_mib': torch.cuda.max_memory_allocated()/2**20}
+    if config.get('branches_only'):
+        del report['mean_view_weights_by_reliability'], report['gate_gradient_max']
+        del report['mean_batch_losses']['fused_bce']
     if sampler is not None:
         report['sampling'] = sampler.audit
     if gate_opts:
