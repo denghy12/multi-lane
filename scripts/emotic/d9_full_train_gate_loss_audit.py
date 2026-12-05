@@ -25,6 +25,7 @@ COUNT_KEYS = (
     'tied_to_incorrect', 'tied_to_correct',
 )
 TOLERANCE = 2e-8
+LEARNED = ('bce', 'balanced_bce', *(name for values in FAMILIES.values() for name in values))
 
 
 def check_value(actual, expected):
@@ -98,6 +99,34 @@ def selected_by_validation(methods):
         # min is stable, so the registered weaker setting wins an exact tie.
         selected[family] = min(names, key=lambda name: (-methods[name]['mAP'], methods[name]['image_bce']))
     return selected
+
+
+def check_same_training_inputs(out, seal, mode):
+    hashes = {'train_cls': set(), 'initial_gate': set(), 'guard_pairs': set(), 'fixed_logits': set()}
+    counts = set()
+    for name in LEARNED:
+        stem = f'fit/{name}'
+        fit_path, model_path = f'{stem}.json', f'{stem}.pt'
+        if not {fit_path, model_path} <= set(seal['files']):
+            raise ValueError(f'Validation lock omits the {name} training artifacts')
+        fit = read(out / fit_path)
+        identity, history = fit['identity'], fit['history']
+        if ((identity['method'], identity['mode'], identity['task'], identity['steps'])
+                != (name, mode, 0, 5 if mode == 'smoke' else 100)):
+            raise ValueError(f'Unexpected fitted method configuration for {name}')
+        if fit['weights_sha256'] != seal['files'][model_path]:
+            raise ValueError(f'Training sidecar/checkpoint mismatch for {name}')
+        hashes['train_cls'].add(identity['train_sha256'])
+        hashes['initial_gate'].add(fit['initial_gate_sha256'])
+        hashes['guard_pairs'].add(history['guard_pairs_sha256'])
+        hashes['fixed_logits'].add(history['fixed_logits_sha256'])
+        counts.add((fit['images'], fit['people']))
+    if len(counts) != 1 or any(len(values) != 1 for values in hashes.values()):
+        raise ValueError('Compared modes used different training rows, initial weights, or fixed-order references')
+    (images, people), = counts
+    if mode == 'formal' and (images, people) != (4817, 5353):
+        raise ValueError('The formal Task 0 fit did not use the complete planned TRAIN cohort')
+    return dict(images=images, people=people, sha256={name: next(iter(values)) for name, values in hashes.items()})
 
 
 def replay_split(out, source, split, mode, expected_methods, selection):
@@ -214,6 +243,7 @@ def run(out, source, mode):
         raise ValueError('The Validation seal does not include every scored output')
     for path, digest in seal['files'].items():
         require_digest(out / path, digest)
+    training = check_same_training_inputs(out, seal, mode)
     seal_sha = sha256_file(seal_path)
     val = read(out / 'val_metrics.json')
     if val['source_seal_sha256'] != seal['source_seal_sha256']:
@@ -222,14 +252,14 @@ def run(out, source, mode):
     if selection != seal['selection'] or selection != val['selection']:
         raise ValueError(f'Incorrect Validation winner. Expected {selection}')
 
-    val_methods = BASE + tuple(name for names in FAMILIES.values() for name in names)
+    val_methods = ('fixed_anchor', *LEARNED)
     validation = replay_split(out, source, 'val', mode, val_methods, selection)
     test = read(out / 'test_metrics.json')
     if test['validation_seal_sha256'] != seal_sha or test['source_seal_sha256'] != seal['source_seal_sha256']:
         raise ValueError('Test results reference a different Validation lock')
     testing = replay_split(out, source, 'test', mode, BASE + tuple(selection.values()), selection)
     write_json(out / 'independent_replay.json', dict(
-        mode=mode, selection=selection, validation_seal_sha256=seal_sha, val=validation, test=testing,
+        mode=mode, selection=selection, validation_seal_sha256=seal_sha, training=training, val=validation, test=testing,
     ))
     print(f'Replayed Task 0 selection, final AP/BCE, 20 swaps per gate and ranking changes: {selection}', flush=True)
 
