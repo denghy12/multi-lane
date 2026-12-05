@@ -1,6 +1,6 @@
-## 2026-12-05 全 TRAIN 折外 CLS 八任务对照
+## 2026-12-06 全 TRAIN 折外 CLS 八任务对照完成
 
-创建独立分支 `exp/d9-full-train-oof-eight`，配置以 Task 0 结果为起点。确认每折剩余七任务共 11,430 次更新。 配置 `docs/d9_full_train_oof_eight_20261205.md`。
+运行 `3442ad2`。17 项单测和八阶段真实预检通过。五折复用 Task 0，合计续训 57,150 步，均未触发 FP32 重试；正式完成八阶段 Validation 封存与 Test。固定与全量已见逐人分数逐值复现。独立复算 672 组存盘预测和 120 份主端点换图，351 个归档文件已回传并验证 SHA-256。 报告 `docs/d9_full_train_oof_eight_20261205.md`。
 
 ## 2026-12-05 Task 0 全 TRAIN 折外 CLS 对照
 
