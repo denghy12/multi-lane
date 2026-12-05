@@ -1,3 +1,7 @@
+## 2026-12-05 全 TRAIN 逐图逐维门控的 Task 0 损失对照
+
+已创建实验分支 exp/d9-full-train-gate-loss，按全 TRAIN 既有合法队列准备两套超参数和共同评估。入口拟用 `scripts/emotic/run_d9_full_train_gate_loss.sh`。 方案 `docs/d9_full_train_gate_loss_plan_20261205.md`。
+
 ## 2026-12-04 全 TRAIN 逐图逐维融合加入类别内排序
 
 八阶段每组全批 100 步，BCE 参数逐项复现。三项单测、Task 0 烟测、Validation 封存、Test 与独立复算均完成。三张原图像素推理抽检通过，64 个产物和日志已同步回本地并核对 SHA-256。 报告 `docs/d9_classwise_gate_20261204.md`。

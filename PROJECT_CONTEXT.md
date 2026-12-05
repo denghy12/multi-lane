@@ -1,3 +1,7 @@
+## 2026-12-05 全 TRAIN 逐图逐维门控的 Task 0 损失对照
+
+用同一套冻结全 TRAIN 三路、projection 和旧 Full 头，比较固定比例、BCE、ASL、加权 BCE 和固定排序保护。 方案 `docs/d9_full_train_gate_loss_plan_20261205.md`。
+
 ## 2026-12-04 全 TRAIN 逐图逐维融合加入类别内排序
 
 完成全 TRAIN 逐图逐维门控的类别内排序对照。训练拟合改善没有扩大到 Validation/Test。最终 Test 上固定 33.1969、BCE 33.0092、BCE＋排序 32.9531。同条件换图的排序组为 33.0050。 报告 `docs/d9_classwise_gate_20261204.md`。
