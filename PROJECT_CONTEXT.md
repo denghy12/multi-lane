@@ -1,3 +1,7 @@
+## 2026-12-05 Task 0 全 TRAIN 折外 CLS 对照
+
+Task 0 以同样的全 TRAIN 原图比较已见 CLS、等量循环已见 CLS 与折外 CLS。使用已有全部训练样本作为第二阶段监督，按全量旧 Full 头保持每折的原生分数。 方案 `docs/d9_full_train_oof_cls_20261205.md`。
+
 ## 2026-12-05 全 TRAIN 第二阶段损失八任务对照
 
 七组已完成八阶段 Validation 和 Test。最终 Test mAP 固定 33.1969、原 BCE 33.0092、ASL-4 33.0576、加权 BCE 33.0622、排序保护 33.0047、DB Loss 33.0623、Hill 33.0589。六个学习组本图 mAP 均低于同条件换图均值。 报告 `docs/d9_full_train_loss_eight_20261205.md`。

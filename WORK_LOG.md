@@ -1,3 +1,7 @@
+## 2026-12-05 Task 0 全 TRAIN 折外 CLS 对照
+
+独立分支 `exp/d9-full-train-oof-cls` 从上一轮八任务结果创建。按原图平衡分五折，定义比较和复核协议。 方案 `docs/d9_full_train_oof_cls_20261205.md`。
+
 ## 2026-12-05 全 TRAIN 第二阶段损失八任务对照
 
 独立分支 `exp/d9-full-train-loss-eight`，正式运行提交 `1795338`。12 项单测、Task 0 真实预检、48 个拟合、Validation 封存与 Test 都已完成。固定和 BCE 八阶段归档分数逐值复现，240 份换图预测独立复算。200 个结果和日志回传并逐个校验 SHA-256。 报告 `docs/d9_full_train_loss_eight_20261205.md`。
