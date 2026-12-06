@@ -40,12 +40,12 @@ def verify_seal(root, config):
     return sha256_file(path)
 
 
-def archive_predictions(path, heads):
+def archive_predictions(path, heads, methods=METHODS):
     ref = heads[0]
     metadata = ('roster_ids', 'image_ids', 'row_ids', 'targets26')
     output = {name: np.asarray(ref[name]) for name in metadata}
     ids = output['roster_ids']
-    scores = {name: [] for name in (*METHODS, 'teacher_prob')}
+    scores = {name: [] for name in (*methods, 'teacher_prob')}
     for head in heads:
         lookup = {person: r for r, person in enumerate(head['roster_ids'])}
         indices = np.array([lookup[person] for person in ids])
