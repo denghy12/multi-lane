@@ -40,6 +40,9 @@ parallel_arms() {
         (
             for ((idx=slot; idx<${#arms[@]}; idx+=${#cards[@]})); do
                 arm=${arms[idx]}
+                if [[ $operation == train && ${D9_RESUME_FORMAL_TAIL:-0} == 1 && -s "$out/branches/$arm/training_complete.json" ]]; then
+                    continue
+                fi
                 arm_job "${cards[slot]}" "$arm" "$operation" >> "$log/${mode}_${operation}_${arm}.log" 2>&1
             done
         ) &
@@ -50,12 +53,20 @@ parallel_arms() {
     done
     return "$rc"
 }
-for mode in smoke formal; do
+modes=(smoke formal)
+if [[ ${D9_RESUME_FORMAL_TAIL:-0} == 1 ]]; then
+    test -s "$base/smoke/validation_seal.json"
+    test -s "$base/formal/folds.json"
+    modes=(formal)
+fi
+for mode in "${modes[@]}"; do
     out="$base/$mode"
     opts=()
     if [[ $mode == smoke ]]; then opts+=(--smoke); fi
-    phase="$mode partition"; record "$phase"
-    "${run[@]}" train partition --root "$out" --mode "$mode" > "$log/${mode}_partition.log" 2>&1
+    if [[ ${D9_RESUME_FORMAL_TAIL:-0} != 1 ]]; then
+        phase="$mode partition"; record "$phase"
+        "${run[@]}" train partition --root "$out" --mode "$mode" > "$log/${mode}_partition.log" 2>&1
+    fi
     phase="$mode stage1"; record "$phase"
     parallel_arms train
     phase="$mode train CLS"; record "$phase"
