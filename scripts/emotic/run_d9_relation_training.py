@@ -306,6 +306,12 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
     generator = torch.Generator().manual_seed(seed)
     set_seed(seed, tf32=True)
     data = LabelView(source, indices, classes)
+    threads = int(os.environ.get('D9_TRANSFORM_THREADS', '1'))
+    if config.get('branches_only') and not config['smoke'] and threads > 1:
+        from multi_lane.track_a.threaded_joint_loader import ThreadedJointLabelView
+        if config['workers'] != 1:
+            raise ValueError('Parallel transforms require the reference single-worker augmentation stream')
+        data = ThreadedJointLabelView(source, indices, classes, threads=threads)
     kwargs = {'prefetch_factor': 1} if config['workers'] else {}
     sampler = None
     if 'equal_updates' in config:
