@@ -1138,33 +1138,36 @@ class EMOTIC(torch.utils.data.Dataset):
         )
         return img.crop(crop_box)
 
-    def _as_list(self, value):
+    @staticmethod
+    def _as_list(value):
         if isinstance(value, np.ndarray):
             return value.ravel().tolist()
         return [value]
 
-    def _str_list(self, value):
+    @classmethod
+    def _str_list(cls, value):
         if isinstance(value, str):
             return [value]
         if isinstance(value, np.ndarray):
             values = []
             for item in value.ravel().tolist():
-                values.extend(self._str_list(item))
+                values.extend(cls._str_list(item))
             return values
         if isinstance(value, (list, tuple)):
             values = []
             for item in value:
-                values.extend(self._str_list(item))
+                values.extend(cls._str_list(item))
             return values
         return []
 
-    def _categories_from_person(self, person):
+    @classmethod
+    def _categories_from_person(cls, person):
         categories = []
-        for annotation in self._as_list(person.annotations_categories):
+        for annotation in cls._as_list(person.annotations_categories):
             if hasattr(annotation, 'categories'):
-                categories.extend(self._str_list(annotation.categories))
+                categories.extend(cls._str_list(annotation.categories))
             else:
-                categories.extend(self._str_list(annotation))
+                categories.extend(cls._str_list(annotation))
         return categories
 
 
