@@ -1,3 +1,7 @@
+## 2026-12-06 20:50 两种正式协议训练加速
+
+两套加速作业已启动并确认四折都写出新的 epoch。结果仍在原 output/d9_oof_cocoer_protocols/<协议>/seed1/formal 路径；待 Validation 封存后由后台流程评估 Test。 [实测记录](docs/d9_oof_input_overlap_20261206.md)
+
 ## 2026-12-06 其他协议 GPU 训练吞吐
 
 核对训练输入一致性，从已保存的 epoch 切换，并逐卡测量持续利用率和每秒评分人物数。
