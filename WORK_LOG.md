@@ -1,6 +1,6 @@
 ## 2026-12-06 折外门控叠加图文修正八任务
 
-建立独立分支 exp/d9-oof-cocoer-eight，以原始 CLS 算门控，再使用冻结的图文教师修正特征。复用历史门控、分类头、三路、校准和阈值，不做参数拟合。入口 scripts/emotic/run_d9_oof_cocoer_eight.sh。
+运行提交 599e2a1；先封存 Validation 再评估 Test。折外本图加修正最终 Val/Test 43.9376/33.5565、Test 八阶段平均 40.7124。核对既有逐人基准，独立复算 96 组并校验回传文件。 [实验报告](docs/d9_oof_cocoer_eight_20261206.md)
 
 ## 2026-12-06 全 TRAIN 折外 CLS 八任务对照完成
 
