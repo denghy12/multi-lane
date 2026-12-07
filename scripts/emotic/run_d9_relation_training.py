@@ -193,12 +193,13 @@ class GateOptimizer:
         self.updates = state.get('updates', 0)
 
 
-def losses(outputs, labels, valid, total_rows, valid_rows, classes, *, protect_branches=False):
+def losses(outputs, labels, valid, total_rows, valid_rows, classes, *, protect_branches=False,
+           full_adapter_loss='asl'):
     # Normalize each loss by its cohort over the entire logical batch. Gradients
     # of the accumulated microbatches then equal gradients of the unsplit batch.
     fused_logits = outputs['fused'].detach() if protect_branches else outputs['fused']
     fused = F.binary_cross_entropy_with_logits(fused_logits.float(), labels) * (len(labels) / total_rows)
-    branch_bce, adapter_asl = [], []
+    branch_bce, adapter_losses = [], []
     for view in VIEWS:
         logits, target = outputs['all_columns'][view], labels
         if view == 'face':
@@ -206,9 +207,13 @@ def losses(outputs, labels, valid, total_rows, valid_rows, classes, *, protect_b
             if target.shape[0] == 0:
                 continue
         factor = len(target) / (valid_rows if view == 'face' else total_rows)
-        branch_bce.append(factor * compute_training_loss(logits, target, classes, 1., 'legacy_full_zero'))
-        adapter_asl.append(factor * compute_asymmetric_training_loss(logits, target, classes, 1., 'legacy_full_zero'))
-    return fused, sum(branch_bce), sum(adapter_asl)
+        view_bce = factor * compute_training_loss(logits, target, classes, 1., 'legacy_full_zero')
+        branch_bce.append(view_bce)
+        if view == 'full' and full_adapter_loss == 'bce':
+            adapter_losses.append(view_bce)
+        else:
+            adapter_losses.append(factor * compute_asymmetric_training_loss(logits, target, classes, 1., 'legacy_full_zero'))
+    return fused, sum(branch_bce), sum(adapter_losses)
 
 
 def update_batch(model, batch, classes, config, primary, adapters, optimizer, precision, gate_opts,
@@ -234,14 +239,15 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
         target = labels[start:stop].cuda(non_blocking=True).float()
         with torch.autocast('cuda', dtype=dtype) if precision != 'fp32' else nullcontext():
             outputs = model(piece, sample_branch_only=True) if config['mode'] in SAMPLE_MODES else model(piece)
-            fused, bce, asl = losses(
+            fused, bce, adapter_loss = losses(
                 outputs, target, piece['face_training_valid'], count, valid_count, classes,
                 protect_branches=config.get('protect_branches', False),
+                full_adapter_loss=config.get('full_adapter_loss', 'asl'),
             )
         # backward(inputs=...) accumulates into .grad across all microbatches.
         torch.autograd.backward((bce + fused) * scale, inputs=primary, retain_graph=True)
-        torch.autograd.backward((asl + fused) * scale, inputs=adapters)
-        totals += torch.stack((fused.detach(), bce.detach(), asl.detach()))
+        torch.autograd.backward((adapter_loss + fused) * scale, inputs=adapters)
+        totals += torch.stack((fused.detach(), bce.detach(), adapter_loss.detach()))
         reliable = piece['evidence_face_reliable']
         for name, gate in gate_opts.items():
             if config['mode'] == 'direction' and name in ('b', 'c', 'center_b'):
@@ -352,11 +358,13 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
             gate_sums[i] = [a+b for a, b in zip(gate_sums[i], row)]
     if seen != len(indices):
         raise RuntimeError('Lost a training row')
+    adapter_metric = ('adapter_full_bce_person_face_asl_sum' if config.get('full_adapter_loss') == 'bce'
+                      else 'adapter_asl_sum')
     report = {'task': task, 'epoch': epoch, 'examples': seen, 'valid_face': valid, 'reliable_face': reliable,
             'updates': updates, 'skipped': 0, 'fp32_retries': retries,
             'gate_gradient_max': gate_grad_max, 'mean_view_weights_by_reliability': [
                 [s/n for s in row] if n else None for row, n in zip(gate_sums, (seen-reliable, reliable))],
-            'mean_batch_losses': dict(zip(('fused_bce', 'branch_bce_sum', 'adapter_asl_sum'), [s/updates for s in train_losses])),
+            'mean_batch_losses': dict(zip(('fused_bce', 'branch_bce_sum', adapter_metric), [s/updates for s in train_losses])),
             'seconds': time.monotonic()-start_time, 'peak_allocated_mib': torch.cuda.max_memory_allocated()/2**20}
     if gate_opts:
         report['train_readouts'] = {
@@ -393,6 +401,8 @@ def train(args):
                   branches=branch_configs(inputs))
     if args.protect_branches or args.mode in ('multi', 'direction', *SAMPLE_MODES):
         config['protect_branches'] = True
+    if args.full_adapter_loss != 'asl':
+        config['full_adapter_loss'] = args.full_adapter_loss
     if args.mode == 'direction':
         config.update(gate_updates=2 if args.smoke else 300, direction_transfer=.05,
                       direction_tie='non-improvement', direction_singleton='exclude_both_b_c',
@@ -518,12 +528,16 @@ def main():
     parser.add_argument('--mode', required=True, choices=('fixed', 'static', 'person', 'multi', 'direction', *SAMPLE_MODES))
     parser.add_argument('--protect-branches', action='store_true',
                         help='Block fusion gradients into the three branches (automatic in multi mode).')
+    parser.add_argument('--full-adapter-loss', choices=('asl', 'bce'), default='asl',
+                        help='Objective for Full adapter parameters. Person and Face adapters always use ASL.')
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--micro-batch-size', type=int, default=8)
     parser.add_argument('--workers', type=int, default=4)
     parser.add_argument('--precision', choices=('auto', 'bf16', 'fp32', 'fp16'), default='auto')
     parser.add_argument('--smoke', action='store_true')
     args = parser.parse_args()
+    if args.full_adapter_loss == 'bce' and not (args.mode == 'fixed' and args.protect_branches):
+        parser.error('--full-adapter-loss bce requires --mode fixed --protect-branches')
     if args.protect_branches and args.mode not in ('fixed', 'multi', 'direction', *SAMPLE_MODES):
         parser.error('--protect-branches applies to fixed, multi or direction mode')
     if args.micro_batch_size < 1 or args.workers < 0:

@@ -1,3 +1,7 @@
+## 2026-12-07 第一阶段 Full Adapter 的 BCE 对照
+
+在原 D9 保护三路训练中，Full 主模型沿用 BCE，只把 Full 的 Image-token Adapter 梯度从 ASL 切到 BCE。原版 seed1 Test 为 31.3984（历史训练流程），同流程 ASL 的 Full Test 为 32.6217。指标统一取 all 人物的 Full 输出。
+
 ## 2026-11-18 样本级融合与 ASL 对照
 
 五个样本级融合读出在两个独立 TRAIN 轨迹上比较：全 TRAIN 两种 BCE、永久原图90/10两种 BCE，以及后者同一中间输入的融合 ASL。均从可用视图等权起步。历史分支初始化及监督独立，详细协议见 docs/d9_sample_fusion_20261118.md。

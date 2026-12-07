@@ -1,3 +1,7 @@
+## 2026-12-07 第一阶段 Full Adapter 的 BCE 对照
+
+用历史配置和真实首批像素核对主模型与辅助分支梯度，通过后进行双任务 smoke 和八任务正式训练。正式结果写到 output/d9_full_adapter_bce/seed1/formal/evaluation/{val,test}/result.json，逐阶段 Full 对照写到 output/d9_full_adapter_bce/seed1/full_map.md。
+
 ## 2026-11-18 样本级融合与 ASL 对照
 
 检查两任务真实数据训练、全TRAIN分支逐值重放、原图90/10隔离、ASL梯度与两个split输出。检查通过后在GPU0启动双轨迹训练。
