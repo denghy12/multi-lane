@@ -51,7 +51,9 @@ def make_model(config, device='cuda'):
             # Each historical branch was independently initialized under the same seed.
             with torch.random.fork_rng(devices=[torch.cuda.current_device()]):
                 torch.manual_seed(config['seed'])
-                branch = model_from_config(config['branches'][view], Path(config['clip_checkpoint']))
+                branch_config = config['branches'][view]
+                branch = model_from_config(branch_config, Path(config['clip_checkpoint']),
+                                           adapter_mode=branch_config.get('adapter_mode', 'image_token'))
             if branches:
                 branch.visual_encoder = branches['full'].visual_encoder
             branches[view] = branch
@@ -209,6 +211,8 @@ def losses(outputs, labels, valid, total_rows, valid_rows, classes, *, protect_b
         factor = len(target) / (valid_rows if view == 'face' else total_rows)
         view_bce = factor * compute_training_loss(logits, target, classes, 1., 'legacy_full_zero')
         branch_bce.append(view_bce)
+        if view == 'full' and full_adapter_loss == 'none':
+            continue
         if view == 'full' and full_adapter_loss == 'bce':
             adapter_losses.append(view_bce)
         else:
@@ -358,8 +362,8 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
             gate_sums[i] = [a+b for a, b in zip(gate_sums[i], row)]
     if seen != len(indices):
         raise RuntimeError('Lost a training row')
-    adapter_metric = ('adapter_full_bce_person_face_asl_sum' if config.get('full_adapter_loss') == 'bce'
-                      else 'adapter_asl_sum')
+    adapter_metric = {'asl': 'adapter_asl_sum', 'bce': 'adapter_full_bce_person_face_asl_sum',
+                      'none': 'adapter_person_face_asl_sum'}[config.get('full_adapter_loss', 'asl')]
     report = {'task': task, 'epoch': epoch, 'examples': seen, 'valid_face': valid, 'reliable_face': reliable,
             'updates': updates, 'skipped': 0, 'fp32_retries': retries,
             'gate_gradient_max': gate_grad_max, 'mean_view_weights_by_reliability': [
@@ -401,7 +405,10 @@ def train(args):
                   branches=branch_configs(inputs))
     if args.protect_branches or args.mode in ('multi', 'direction', *SAMPLE_MODES):
         config['protect_branches'] = True
-    if args.full_adapter_loss != 'asl':
+    if args.disable_full_adapter:
+        config['branches']['full']['adapter_mode'] = 'disabled'
+        config['full_adapter_loss'] = 'none'
+    elif args.full_adapter_loss != 'asl':
         config['full_adapter_loss'] = args.full_adapter_loss
     if args.mode == 'direction':
         config.update(gate_updates=2 if args.smoke else 300, direction_transfer=.05,
@@ -528,8 +535,11 @@ def main():
     parser.add_argument('--mode', required=True, choices=('fixed', 'static', 'person', 'multi', 'direction', *SAMPLE_MODES))
     parser.add_argument('--protect-branches', action='store_true',
                         help='Block fusion gradients into the three branches (automatic in multi mode).')
-    parser.add_argument('--full-adapter-loss', choices=('asl', 'bce'), default='asl',
+    full_adapter = parser.add_mutually_exclusive_group()
+    full_adapter.add_argument('--full-adapter-loss', choices=('asl', 'bce'), default='asl',
                         help='Objective for Full adapter parameters. Person and Face adapters always use ASL.')
+    full_adapter.add_argument('--disable-full-adapter', action='store_true',
+                              help='Construct the Full branch without an adapter. Person and Face keep their adapters.')
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--micro-batch-size', type=int, default=8)
     parser.add_argument('--workers', type=int, default=4)
@@ -538,6 +548,8 @@ def main():
     args = parser.parse_args()
     if args.full_adapter_loss == 'bce' and not (args.mode == 'fixed' and args.protect_branches):
         parser.error('--full-adapter-loss bce requires --mode fixed --protect-branches')
+    if args.disable_full_adapter and not (args.mode == 'fixed' and args.protect_branches):
+        parser.error('--disable-full-adapter requires --mode fixed --protect-branches')
     if args.protect_branches and args.mode not in ('fixed', 'multi', 'direction', *SAMPLE_MODES):
         parser.error('--protect-branches applies to fixed, multi or direction mode')
     if args.micro_batch_size < 1 or args.workers < 0:

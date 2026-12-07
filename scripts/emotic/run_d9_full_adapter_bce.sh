@@ -17,21 +17,30 @@ echo "Started $(date -Is) on GPU $CUDA_VISIBLE_DEVICES; commit $(git rev-parse H
 "$py" -m unittest discover -s tests -p 'test_d9_relation*.py'
 "$py" -u -m scripts.emotic.verify_d9_full_adapter_first_batch --reference-root "$ref" --output "$out/first_batch.json"
 for phase in smoke formal; do
-    batch=64
-    root="$out/formal"
-    args=()
-    if [[ $phase == smoke ]]; then
-        root="$out/smoke"
-        batch=4
-        args+=(--smoke)
-    fi
-    echo "Starting $phase training $(date -Is)"
-    "$py" -u -m scripts.emotic.run_d9_relation_training --mode fixed --protect-branches --full-adapter-loss bce \
-        --output "$root" --precision bf16 --workers 2 --micro-batch-size "$batch" "${args[@]}"
-    for split in val test; do
-        "$py" -u -m scripts.emotic.evaluate_d9_relation --root "$root" --split "$split" \
-            --batch-size "$batch" --workers 2 "${args[@]}"
+    for arm in adapter_bce no_adapter; do
+        arm_out="$out"
+        route=(--full-adapter-loss bce)
+        if [[ $arm == no_adapter ]]; then
+            arm_out="$out/no_adapter"
+            route=(--disable-full-adapter)
+        fi
+        root="$arm_out/$phase"
+        batch=64
+        args=()
+        if [[ $phase == smoke ]]; then
+            batch=4
+            args+=(--smoke)
+        fi
+        echo "Starting $phase $arm training $(date -Is)"
+        "$py" -u -m scripts.emotic.run_d9_relation_training --mode fixed --protect-branches "${route[@]}" \
+            --output "$root" --precision bf16 --workers 2 --micro-batch-size "$batch" "${args[@]}"
+        for split in val test; do
+            "$py" -u -m scripts.emotic.evaluate_d9_relation --root "$root" --split "$split" \
+                --batch-size "$batch" --workers 2 "${args[@]}"
+        done
+        if [[ $phase == formal ]]; then
+            "$py" -m scripts.emotic.summarize_d9_full_adapter_bce --root "$root" --reference "$ref" | tee "$arm_out/full_map.md"
+        fi
     done
 done
-"$py" -m scripts.emotic.summarize_d9_full_adapter_bce --root "$out/formal" --reference "$ref" | tee "$out/full_map.md"
 echo "Completed $(date -Is)"

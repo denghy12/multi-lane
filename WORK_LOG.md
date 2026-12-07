@@ -2,6 +2,8 @@
 
 从 0589fbb 建立 exp/d9-full-adapter-bce，保留 protected fixed 的 Task 0–7 训练、原图增强和评估。新增 Full Adapter 专用 BCE 开关、首批逐参数梯度验证、双划分汇总。运行入口为 bash scripts/emotic/run_d9_full_adapter_bce.sh 0。
 
+第二个补跑组为同条件无 Full Adapter；两组先完成双任务小规模训练和评估，再依次进行八任务正式训练及 Validation/Test。
+
 ## 2026-11-18 样本级融合与 ASL 对照
 
 已从 8b74b98 新建 exp/d9-sample-fusion-asl-20261118 独立工作树，准备从预训练CLIP启动seed1两条轨迹。记录代码、训练及双split评估入口，等待远程真实数据预检。
