@@ -50,3 +50,9 @@ Test 末阶段含 3,682 张原图、5,368 名评分人物和 26 类。先在 512
 训练与评估使用提交 036cf91。入口为 `bash scripts/emotic/run_d9_unrestricted_equal_gate.sh formal full_one`。四项 Linux 单元测试和真实八任务预检通过。每位人物的固定融合都用原生三路输出独立核对，Validation 封存后评估 Test。
 
 [Validation 指标](../output/d9_full_one_gate/seed1/formal/val_metrics.json) · [Test 指标](../output/d9_full_one_gate/seed1/formal/test_metrics.json) · [Test 逐图逐头三路百分比](../output/d9_full_one_gate/seed1/formal/test_per_image_per_head.csv)
+
+## 独立复核
+
+按 Test 原图配对重采样 400 次，本图减同起点固定为 −4.2184 个 mAP 点，95% 区间为 [−4.6173, −3.7720]。本图减 TRAIN 共用为 −0.9147，区间为 [−1.0346, −0.7982]。本图减上一版等权起步自由门控为 +0.0643，区间为 [−0.0443, +0.1729]。本轮只跑了 seed 1。两版自由门控同时改变了起点和可训练分数的数量。
+
+两端已核对 97 份实验输出与日志的 SHA-256。独立复算覆盖两个划分、八个阶段、三个对照的逐类 AP、mAP、图均 BCE，以及 20 次换图。 [独立复算及配对区间](../output/d9_full_one_gate/seed1/independent_audit.json)

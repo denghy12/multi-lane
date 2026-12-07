@@ -1,6 +1,6 @@
 ## 2026-12-07 Full 分数固定为 1 的逐维融合
 
-EMOTIC B5-C3、seed 1，全 TRAIN。每维 Full 在 softmax 前固定 1，Person 和 Face 零初始化后逐图学习；每人屏蔽不可用 Face。三路、投影和旧 Full 头冻结。
+EMOTIC B5-C3、seed 1，全 TRAIN 冻结三路、投影及旧 Full 头。Full 的 softmax 前分数恒为 1。固定起点、TRAIN 共用逐维均值和本图学习比例的最终 Validation 为 43.3302、39.3982、38.5742，Test 为 32.9942、29.6905、28.7758。末阶段屏蔽无可靠脸后的三路比例为 24.50%／49.85%／25.65%。 [完整报告](docs/d9_full_one_gate_20261207.md)
 
 ## 2026-12-07 等权起步自由逐维门控
 
