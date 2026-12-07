@@ -1,4 +1,4 @@
-"""Fit the Task 0 classifier and image-level fusion on frozen Task CLS tokens."""
+"""Fit a task classifier and image-level fusion on frozen Task CLS tokens."""
 
 import torch
 from torch import nn
@@ -24,7 +24,7 @@ def fusion_inputs(stage):
 
 
 class Fusion(nn.Module):
-    def __init__(self, mode):
+    def __init__(self, mode, n_labels=N_LABELS):
         super().__init__()
         if mode not in MODES:
             raise ValueError(f'Unrecognized CLS fusion mode: {mode}')
@@ -34,7 +34,7 @@ class Fusion(nn.Module):
             for _ in range(N_VIEWS)
         )
         # Make the last layer's initial weights comparable even in the concat arm.
-        classifier = nn.Linear(32, N_LABELS)
+        classifier = nn.Linear(32, n_labels)
         input_dim = N_VIEWS * FEATURE_DIM if mode == 'concat' else FEATURE_DIM
         self.head = nn.Sequential(nn.Linear(input_dim, 32), nn.GELU(), nn.Dropout(0.2), classifier)
         self.register_buffer('log_prior', torch.tensor([0.64, 0.16, 0.20]).log().view(1, N_VIEWS, 1))
@@ -106,7 +106,7 @@ def fit(mode, stage, smoke=False):
 
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(SEED)
-        model = Fusion(mode)
+        model = Fusion(mode, n_labels=targets.shape[1])
         optimizer = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY)
         # The gate architecture does not change the head's dropout stream.
         torch.manual_seed(SEED)
