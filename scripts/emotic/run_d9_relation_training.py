@@ -557,7 +557,14 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(2)
     with (args.output/'.train.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if not args.disable_full_adapter or args.smoke:
+                raise
+            # The evaluation pipeline may arrive while the parallel control is training.
+            print(f'Waiting for the active no-adapter run in {args.output}', flush=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)
         train(args)
 
 

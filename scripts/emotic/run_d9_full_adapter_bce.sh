@@ -9,6 +9,12 @@ out=output/d9_full_adapter_bce/seed1
 logs=logs/d9_full_adapter_bce/seed1
 ref=../multi-lane-main-d9-protected-fixed-20261117/output/d9_protected_fixed/seed1_20261117/fixed
 mkdir -p "$out" "$logs"
+# The main pipeline remains the single evaluator for both arms. An early
+# training process writes the same checkpoints the normal resume path reads.
+if [[ ${2:-} == train-no-adapter ]]; then
+    exec "$py" -u -m scripts.emotic.run_d9_relation_training --mode fixed --protect-branches \
+        --disable-full-adapter --output "$out/no_adapter/formal" --precision bf16 --workers 2 --micro-batch-size 64
+fi
 exec 9>"$out/.pipeline.lock"
 flock -n 9 || { echo "This experiment is already running" >&2; exit 1; }
 exec > >(tee -a "$logs/pipeline.log") 2>&1

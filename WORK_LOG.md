@@ -3,6 +3,8 @@
 从 0589fbb 建立 exp/d9-full-adapter-bce，保留 protected fixed 的 Task 0–7 训练、原图增强和评估。新增 Full Adapter 专用 BCE 开关、首批逐参数梯度验证、双划分汇总。运行入口为 bash scripts/emotic/run_d9_full_adapter_bce.sh 0。
 
 第二个补跑组为同条件无 Full Adapter；两组先完成双任务小规模训练和评估，再依次进行八任务正式训练及 Validation/Test。
+用户要求把无 Adapter 组提前到 GPU 0 并行。显存核查为 17,940 MiB 空闲，首组前两轮峰值 5,204 MiB。新增独立训练命令 bash scripts/emotic/run_d9_full_adapter_bce.sh 0 train-no-adapter。主队列遇到同一无 Adapter 输出目录的训练锁会等待，再从已完成检查点继续。
+
 
 ## 2026-11-18 样本级融合与 ASL 对照
 

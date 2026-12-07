@@ -3,6 +3,8 @@
 用历史配置和真实首批像素核对主模型与辅助分支梯度，通过后进行双任务 smoke 和八任务正式训练。正式结果写到 output/d9_full_adapter_bce/seed1/formal/evaluation/{val,test}/result.json，逐阶段 Full 对照写到 output/d9_full_adapter_bce/seed1/full_map.md。
 
 同流程无 Full Adapter 的各阶段成绩在 output/d9_full_adapter_bce/seed1/no_adapter/full_map.md。用该组与 Adapter+BCE 比较 Adapter 贡献，用后者与历史 protected fixed 的 Full 比较 Adapter 损失的影响。
+原队列完成 Adapter+BCE 的评分后会等待或读取无 Adapter 八任务检查点，再评分该组。观察两个正式目录的 progress.json。
+
 
 ## 2026-11-18 样本级融合与 ASL 对照
 
