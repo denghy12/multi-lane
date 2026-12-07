@@ -1,6 +1,6 @@
 ## 2026-12-07 等权起步自由逐维门控
 
-EMOTIC B5-C3，seed 1。复用全 TRAIN 来源原生 Task CLS、保真映射、冻结旧 Full 头和已有 32 维 PCA 输入方案。等先验、无偏移限幅、直接输出每个视图每个通道的 softmax 分数，原图等权 BCE。
+EMOTIC B5-C3、seed 1、全 TRAIN。冻结三路、投影与旧 Full 头，完成八个等权起步的 512 维自由门控。固定等权、TRAIN 共用逐维配比、本图逐维在 Validation 的最终 mAP 为 41.7501、38.7040、38.3783，Test 为 31.7883、29.1494、28.7115。本图减 TRAIN 共用的 Test 差值为 −0.4379 点，95% 配对区间 [−0.5859, −0.2917]。 [完整结果与区间](docs/d9_unrestricted_equal_gate_20261207.md)
 
 ## 2026-11-29 原生 attention 与全 TRAIN 八阶段迁移完成
 
