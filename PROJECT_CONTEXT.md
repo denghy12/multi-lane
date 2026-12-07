@@ -1,3 +1,7 @@
+## 2026-12-07 Full 分数固定为 1 的逐维融合
+
+EMOTIC B5-C3、seed 1，全 TRAIN。每维 Full 在 softmax 前固定 1，Person 和 Face 零初始化后逐图学习；每人屏蔽不可用 Face。三路、投影和旧 Full 头冻结。
+
 ## 2026-12-07 等权起步自由逐维门控
 
 EMOTIC B5-C3，seed 1。复用全 TRAIN 来源原生 Task CLS、保真映射、冻结旧 Full 头和已有 32 维 PCA 输入方案。等先验、无偏移限幅、直接输出每个视图每个通道的 softmax 分数，原图等权 BCE。

@@ -12,39 +12,50 @@ from scripts.emotic.d9_cls_anchored_gate_model import (
 STEPS = 100
 SMOKE_STEPS = 5
 HIDDEN_DIM = 16
+VARIANTS = ('equal', 'full_one')
 
 
 class UnrestrictedGate(AnchorGate):
-    def __init__(self, weights, biases):
+    def __init__(self, weights, biases, variant='equal'):
         # Start with the frozen readout only. Reuse its alignment, input pooling,
         # TRAIN PCA and per-person Face handling, without creating a rank-four gate.
         super().__init__('fixed', weights, biases)
         self.mode = 'image_channel'
-        self.mix_weights.copy_(self.mix_weights.new_tensor([[0.5, 0.5, 0.], [1/3, 1/3, 1/3]]))
+        if variant not in VARIANTS:
+            raise ValueError(f'Unknown unrestricted gate variant: {variant}')
+        self.variant = variant
+        full_one = variant == 'full_one'
+        learned_views = N_VIEWS - int(full_one)
+        initial_scores = self.mix_weights.new_tensor([float(full_one), 0., 0.])
+        self.mix_weights[1].copy_(initial_scores.softmax(0))
+        self.mix_weights[0, :2].copy_(initial_scores[:2].softmax(0))
+        self.mix_weights[0, 2] = 0.
         self.log_prior.copy_(self.mix_weights[1].log().view(1, N_VIEWS, 1))
         self.register_buffer('pca_center', self.head_weights.new_zeros((CLS_DIM,)))
         self.register_buffer('pca_basis', self.head_weights.new_zeros((CLS_DIM, PCA_DIM)))
         self.network = nn.Sequential(
             nn.Linear(N_VIEWS * PCA_DIM + 1, HIDDEN_DIM, dtype=torch.float64),
             nn.GELU(),
-            nn.Linear(HIDDEN_DIM, N_VIEWS * CLS_DIM, dtype=torch.float64),
+            nn.Linear(HIDDEN_DIM, learned_views * CLS_DIM, dtype=torch.float64),
         )
         nn.init.zeros_(self.network[-1].weight)
         nn.init.zeros_(self.network[-1].bias)
 
     def _gate(self, inputs, n_images):
-        logits = self.network(inputs).reshape(n_images, N_VIEWS, CLS_DIM)
+        logits = self.network(inputs).reshape(n_images, -1, CLS_DIM)
+        if self.variant == 'full_one':
+            logits = torch.cat((torch.ones_like(logits[:, :1]), logits), dim=1)
         return logits.softmax(dim=1), logits
 
 
-def build(weights, biases):
+def build(weights, biases, variant='equal'):
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(SEED)
-        return UnrestrictedGate(weights, biases)
+        return UnrestrictedGate(weights, biases, variant=variant)
 
 
-def fit(stage, weights, biases, smoke=False):
-    model = build(weights, biases)
+def fit(stage, weights, biases, smoke=False, variant='equal'):
+    model = build(weights, biases, variant=variant)
     train = model.prepare(stage)
     model.fit_pca(train)
     inputs = model._input(train)
