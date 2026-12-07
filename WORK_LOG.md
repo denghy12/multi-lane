@@ -1,3 +1,7 @@
+## 2026-12-07 等权起步自由逐维门控
+
+新建实验分支 exp/d9-unrestricted-equal-gate，增加自由门控及八任务完整验证和测试入口。
+
 ## 2026-11-29 原生 attention 与全 TRAIN 八阶段迁移完成
 
 seed1 两来源 Val/Test 已完成。按 Val 两边均选原生第十层 attention。全 TRAIN Val 43.5967/51.1072，Test 33.1720/40.2801，历史目标最终差 0.0050、阶段平均高 0.0718；同源固定 Test 33.2019/40.2847。90% attention Test 32.6783/39.9701。全量接收三路只换 attention 得 33.1728/40.2772，Person、Face 的局部方向分别 10/24、7/16 组相符，尚无稳定逐图增益。暂缓五折重训，优先检查 attention 与人物框位置的对应。128 组预测与逐类 AP 已复算，232 文件已同步本地并核对 SHA。实验分支 codex/d9-attention-transfer，结果 output/d9_attention_transfer/seed1，全文 docs/d9_attention_transfer_results_20261129.md。
