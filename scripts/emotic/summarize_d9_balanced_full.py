@@ -50,7 +50,8 @@ def checked_split(first, second, split):
                 for method in ('full', 'fixed'):
                     logits = data[method]
                     assert logits.shape == targets.shape and np.isfinite(logits).all()
-                    scores = torch.from_numpy(logits).sigmoid().numpy()
+                    all_people = torch.ones(len(targets), dtype=torch.bool)
+                    scores = torch.from_numpy(logits)[all_people].sigmoid().numpy()
                     ap = [100 * average_precision(s, y) for s,y in zip(scores.T, targets.T)]
                     expected = report['stages'][task]['metrics'][method]
                     np.testing.assert_allclose(ap, expected['per_class_ap'], rtol=0, atol=1e-8)
@@ -65,6 +66,7 @@ def checked_split(first, second, split):
 
 
 def summarize(root):
+    torch.set_num_threads(2)
     result = {}
     for seed in (0,1,2):
         random, balanced = [root / f'seed{seed}' / arm for arm in ('random','balanced')]

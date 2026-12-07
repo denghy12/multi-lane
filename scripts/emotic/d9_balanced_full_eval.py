@@ -52,6 +52,8 @@ def seal_contents(root, identity):
 
 
 def evaluate(root, split, last_task, smoke, workers, batch_size):
+    # Replay the historical CPU sigmoid on contiguous all-person rows with two threads.
+    torch.set_num_threads(2)
     from scripts.emotic.d9_balanced_full_train import load_full
     identity = evaluation_identity(root, last_task, smoke)
     identity['batch_size'] = batch_size
@@ -85,7 +87,8 @@ def evaluate(root, split, last_task, smoke, workers, batch_size):
         reference_full = branches[..., 0]
         reference_fixed = fuse_logits(reference_full, branches[..., 1], branches[..., 2], reliable)
         predictions = dict(full=full, fixed=fixed, historical_full=reference_full, historical_fixed=reference_fixed)
-        metrics = {key: asdict(compute_metrics(task, logits.sigmoid(), targets, .5))
+        all_people = torch.ones_like(reliable)
+        metrics = {key: asdict(compute_metrics(task, logits[all_people].sigmoid(), targets[all_people], .5))
                    for key, logits in predictions.items()}
         if not smoke:
             original = read(Path(native_id['source_path']) / 'evaluation' / split / f'task{task}.json')
