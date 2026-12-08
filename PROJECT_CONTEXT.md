@@ -1,3 +1,7 @@
+## 2026-12-08 固定 Full 的 Validation 翻转与平移诊断
+
+固定 protected fixed seed1 Full，针对事前记录在两个划分都出现改善的 Task 1–7，各自核对六种确定性 Validation 画面。主比较要求原始人物框在所有平移窗口均完整保留。
+
 ## 2026-12-07 Full 少数情绪组批对照
 
 将全 TRAIN 中同一批人物组成不同批次，比较随机组和用交换填补缺失类别的组。 [实验协议](docs/d9_balanced_full_20261207.md)

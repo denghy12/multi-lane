@@ -1,3 +1,7 @@
+## 2026-12-08 固定 Full 的 Validation 翻转与平移诊断
+
+从 1082634 建立 exp/d9-full-view-ranking 分支。入口 bash scripts/emotic/run_d9_full_view_capture.sh。读取 EMOTIC Validation、历史 CLIP ViT-B/16、七份对应训练阶段的 Full 权重。batch64、FP16、两 CPU 线程、固定种子，无训练、无 Test 重评。
+
 ## 2026-12-07 Full 少数情绪组批对照
 
 八任务历史 seed 1 随机顺序已审计，Task 0 有 424 批缺 Aversion，Task 4 有 362 批缺 Fear。 [实验协议](docs/d9_balanced_full_20261207.md)
