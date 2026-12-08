@@ -1,3 +1,7 @@
+## 2026-12-08 Task 0 单模型重裁结果
+
+三组 30 轮训练的人物顺序、首窗漏人记录和更新数一致。历史 Full 在 Val/Test 的全部输出逐值重放。定向重抽相对原裁剪的 Test mAP 差为 −1.6703，按原图配对 95% 区间 [−3.2646, −0.2809]；相对随机重抽差为 −0.3328，区间 [−1.7678, +0.7792]。服务器流水线于上海时间 20:35:29 全部结束，退出码 0。 服务器结果：output/d9_full_crop_retry/task0_seed1/formal/audit.json。
+
 ## 2026-12-08 Task 0 单模型裁剪干预
 
 用户限定 Task 0。实验基于 1082634，纯 Full seed 1、ViT-B/16、BCE/Adapter-ASL、batch64、2 workers、BF16、30 轮，Adam 0.0125/0.0004，每任务 cosine。GPU 0/1/2 各一组。启动入口 bash scripts/emotic/run_d9_full_crop_task0.sh。
