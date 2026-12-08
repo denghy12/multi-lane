@@ -3,6 +3,8 @@
 从 1082634 建立 exp/d9-full-view-ranking 分支。入口 bash scripts/emotic/run_d9_full_view_capture.sh。读取 EMOTIC Validation、历史 CLIP ViT-B/16、七份对应训练阶段的 Full 权重。batch64、FP16、两 CPU 线程、固定种子，无训练、无 Test 重评。
 Task 7 首批 64 人及前几个完整阶段的原中心分数已逐值复现。新增按类别计数、平局分列、同对跨阶段复发与末阶段同类原始分差分层核查。
 
+七阶段固定模型采集和中心重放；Task 7 共 2,397 人，545 人落在共同全框人群。四项像素/几何测试通过。
+
 
 ## 2026-12-07 Full 少数情绪组批对照
 
