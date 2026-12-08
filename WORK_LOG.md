@@ -1,5 +1,7 @@
 ## 2026-12-08 五套折模型分别固定融合
 
+代码 d0b9cc5 于 Linux 跑完五套折模型的 smoke 和正式八任务 Validation/Test，核对了原图、人物、标签、Face 可用性、逐人读出与结果同步文件摘要。 [报告](docs/d9_fivefold_fixed_20261208.md)
+
 为五套模型分别固定融合新增独立复算入口。使用既有分折与 checkpoint，以历史八阶段官方评分人物和累计类为准，先 smoke 再正式 Validation/Test。
 
 ## 2026-12-07 Full=1 五折来源与调整幅度四组执行
