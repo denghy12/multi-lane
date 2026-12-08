@@ -1,3 +1,7 @@
+## 2026-12-08 Task 0 单模型裁剪干预
+
+用户限定 Task 0。实验基于 1082634，纯 Full seed 1、ViT-B/16、BCE/Adapter-ASL、batch64、2 workers、BF16、30 轮，Adam 0.0125/0.0004，每任务 cosine。GPU 0/1/2 各一组。启动入口 bash scripts/emotic/run_d9_full_crop_task0.sh。
+
 ## 2026-12-07 Full 少数情绪组批对照
 
 八任务历史 seed 1 随机顺序已审计，Task 0 有 424 批缺 Aversion，Task 4 有 362 批缺 Fear。 [实验协议](docs/d9_balanced_full_20261207.md)
