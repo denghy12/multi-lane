@@ -1,3 +1,9 @@
+## 2026-12-08 固定 Full 的轻微平移与水平翻转结果
+
+在 exp/d9-full-view-ranking 上，用固定 seed 1 Full 重放 Task 1–7 各自的同一批 Validation 人物。原中心分数七次逐值一致，四项几何与像素测试通过。捕获及所有 CPU 复算产物已同步本地。七个阶段平移平均误排率均高于翻转；仅看各阶段新加入的三类，同样七次方向一致。相邻阶段共享旧头和人物，不能作独立重复。末阶段全框人群中翻转改错 29,959 对，单个方向平移改错 36,930–39,546 对。至少两个方向反复改错 46,925 对。双 Full 历史平均能修正的 27,900 对中，单个平移方向平均也能修正 47.39%，同情绪与原始分差分层的参照约 33.19%。
+
+完整保框子集的左右平移 mAP 平均比中心低 3.164 点，其中 Anger 仅 1 个正例；去掉该类后的其余 25 类为 −0.090 点。将五窗都保留的人物框面积阈值放宽到 90%（978 人），左右平移相对中心为 −0.683 点。末阶段完整保框人群四方向等权 mAP 差 −1.792，按原图重抽样的 95% 区间 [−2.737, +1.104]。本轮为权重固定的 Validation 核查。 [分阶段计数](output/d9_full_view_ranking/seed1/ranking.json) · [同一对与历史纠错的重合](output/d9_full_view_ranking/seed1/repeat.json) · [mAP 区间](output/d9_full_view_ranking/seed1/final_intervals.json) · [子集敏感性](output/d9_full_view_ranking/seed1/final_visibility.json) · [误排率区间](output/d9_full_view_ranking/seed1/harm_intervals.json)
+
 ## 2026-12-08 固定 Full 的 Validation 翻转与平移诊断
 
 从 1082634 建立 exp/d9-full-view-ranking 分支。入口 bash scripts/emotic/run_d9_full_view_capture.sh。读取 EMOTIC Validation、历史 CLIP ViT-B/16、七份对应训练阶段的 Full 权重。batch64、FP16、两 CPU 线程、固定种子，无训练、无 Test 重评。

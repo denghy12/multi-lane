@@ -1,3 +1,7 @@
+## 2026-12-08 固定 Full 的轻微平移与水平翻转结果
+
+建议下一次训练在有实际历史收益的阶段（如 Task 7），从同一份进入该阶段的快照开始，各训练一个 Full。两组用相同训练人物、两张完整保框的配对裁图、原监督和更新预算，仅比较是否对中心排对、平移排反的跨图同情绪人物对加排序损失。推理每人只用一张标准中心裁图。先在 Validation 看新增三类及全部已学类的中心 mAP，并复测保框平移的误排率与纠错率。训练尚未启动。 [本次逐类误差](output/d9_full_view_ranking/seed1/ranking.json) · [原图配对区间](output/d9_full_view_ranking/seed1/harm_intervals.json)
+
 ## 2026-12-08 固定 Full 的 Validation 翻转与平移诊断
 
 先对 Task 7 首批和七个全量阶段核对原中心裁剪逐值重放，再比较严格排序翻转、反复出现、与旧纠错对重合。结果保存在 output/d9_full_view_ranking/seed1，日志在 logs/d9_full_view_ranking/seed1。
