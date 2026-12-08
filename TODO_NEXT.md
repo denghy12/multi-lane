@@ -3,6 +3,8 @@
 核对双 worker 输入重放、各轮首窗漏人和更新数、原裁剪与历史 Full Task 0 的结果。先锁定三组 Validation，再同口径计算 Test。只比较单模型的五类 mAP；八任务不在本轮运行范围。
 完成后运行 python -m scripts.emotic.summarize_d9_full_crop 对三组正式目录汇总。另对比历史 Full 的 Task 0 checkpoint 与各组训练人物顺序、首窗漏人、实际替换和救回计数。
 
+用 scripts/emotic/audit_d9_full_crop_task0.py 检查 30 轮采样身份、累计重抽、原裁剪基线重放及最终配对区间。
+
 
 ## 2026-12-07 Full 少数情绪组批对照
 
