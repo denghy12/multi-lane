@@ -1,6 +1,8 @@
 ## 2026-12-08 Task 0 单模型裁剪干预
 
 用户限定 Task 0。实验基于 1082634，纯 Full seed 1、ViT-B/16、BCE/Adapter-ASL、batch64、2 workers、BF16、30 轮，Adam 0.0125/0.0004，每任务 cosine。GPU 0/1/2 各一组。启动入口 bash scripts/emotic/run_d9_full_crop_task0.sh。
+12 月 8 日上海时间 20:20:46 在 GPU 0、1、2 启动独立的三个 Task 0 作业。训练代码 35a5d44，四项回归测试和三组双批次训练冒烟通过。
+
 
 ## 2026-12-07 Full 少数情绪组批对照
 
