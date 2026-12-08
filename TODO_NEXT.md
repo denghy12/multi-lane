@@ -1,6 +1,8 @@
 ## 2026-12-08 固定 Full 的 Validation 翻转与平移诊断
 
 先对 Task 7 首批和七个全量阶段核对原中心裁剪逐值重放，再比较严格排序翻转、反复出现、与旧纠错对重合。结果保存在 output/d9_full_view_ranking/seed1，日志在 logs/d9_full_view_ranking/seed1。
+采集后运行 d9_full_view_rank、d9_full_view_repeat，分别读取 ranking.json 与 repeat.json；相邻阶段需结合共享头输出是否数值相同解释。
+
 
 ## 2026-12-07 Full 少数情绪组批对照
 
