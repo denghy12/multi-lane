@@ -1,3 +1,7 @@
+## 2026-12-09 Task 7 两臂正式训练已启动
+
+两组均由同一个历史 Task 6 Full 快照开始。每组仅训练 Task 7 的 1,526 名 TRAIN 人物。此前已核对正式首 5 轮两臂的样本、窗口方向、同向可比对数及参数初始化完全相同，人物名单与历史正式训练 SHA256 相同。排名干预只作用于 Surprise、Sympathy、Yearning。 [真实数据预检](output/d9_shift_rank/seed1/smoke/paired_budget.json)
+
 ## 2026-12-09 Task 7 单 Full 平移排序训练对照
 
 同一份历史 seed 1 Full 的 Task 6 结束快照，SHA256 为 41bc06d07cc481e824ac39b38873cbc11f2048902a296dcf695be85b6a45b416。Task 7 官方 TRAIN 共 1,526 人，两组各 30 轮、batch 64、每轮 24 次更新。单中心推理，正式 Validation 封存后同批评分 Test。 原监督使用配对输入的 BCE／Adapter-ASL，基准和实验的配对图、组批、更新预算相同。实验组以 0.1 加权正负人物对的 softplus 排序损失，仅在两人来自不同原图、人物框都保留、移动方向相同、中心严格排对而平移严格排反时启用。

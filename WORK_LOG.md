@@ -1,3 +1,7 @@
+## 2026-12-09 Task 7 两臂正式训练已启动
+
+实验分支 exp/d9-shift-rank-task7，两端训练源码 7c69fbd。六项回归测试通过，256 人烟测两臂的两视图一致且旧参数未变，实验组四次更新均触发，21 个发生反转的同类比较参与惩罚。已测到分类头和 Adapter 的非零梯度，烟测的 Val 和 Test 均完整走通。12 月 9 日上海时间 09:25:50 后两组转入正式训练，GPU 0／1 并行；两组第一轮均覆盖 1,526 人、346 名可保框平移、2,795 个潜在同向比较，实验组 157 个排反。每臂共 720 步。 [实验组进度](output/d9_shift_rank/seed1/formal/rank/history/task7.json)
+
 ## 2026-12-09 Task 7 单 Full 平移排序训练对照
 
 同一份历史 seed 1 Full 的 Task 6 结束快照，SHA256 为 41bc06d07cc481e824ac39b38873cbc11f2048902a296dcf695be85b6a45b416。Task 7 官方 TRAIN 共 1,526 人，两组各 30 轮、batch 64、每轮 24 次更新。单中心推理，正式 Validation 封存后同批评分 Test。 新建独立分支 exp/d9-shift-rank-task7。运行 bash scripts/emotic/run_d9_shift_rank.sh，先小规模真实数据预检，再两臂并行。已有工程使用同级目录的 EMOTIC 数据和预训练 ViT-B/16。日志位于 logs/d9_shift_rank/seed1，输出位于 output/d9_shift_rank/seed1。
