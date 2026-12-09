@@ -49,7 +49,7 @@ def select_images(rosters, required, smoke):
 
 class OriginalImages(EMOTIC):
     """Read annotations as a roster of boxes, without consulting emotion labels."""
-    def __init__(self, inputs, split, scored_ids, scored_reliability, smoke):
+    def __init__(self, inputs, split, scored_ids, scored_reliability, smoke, *, original_ids=None):
         self.split = split
         self.image_root = inputs.data_root / 'cvpr_emotic'
         mat = loadmat(inputs.data_root / 'CVPR17_Annotations.mat', squeeze_me=True,
@@ -87,7 +87,13 @@ class OriginalImages(EMOTIC):
         if (len(scored_mask) != len(scored_ids) or not scored_mask.keys() <= records.keys()
                 or any(raw_mask[p] != r for p, r in scored_mask.items())):
             raise ValueError('Historical scored-person availability or identity differs from raw roster')
-        self.names = select_images(rosters, {group_key(p, split) for p in scored_mask}, smoke)
+        if original_ids is not None:
+            if scored_mask or smoke:
+                raise ValueError('Explicit inference originals require an unfiltered person roster')
+            required = rosters.keys() if original_ids == 'all' else original_ids
+        else:
+            required = {group_key(p, split) for p in scored_mask}
+        self.names = select_images(rosters, required, smoke)
         selected = set(self.names)
         self.scored_people = sum(group_key(p, split) in selected for p in scored_mask)
         self.rows, self.body_bboxes, self.face_records = [], [], []

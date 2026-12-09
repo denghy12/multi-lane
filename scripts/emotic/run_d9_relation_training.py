@@ -458,6 +458,12 @@ def train(args):
     if equal_budget:
         from scripts.emotic.d9_equal_update_budget import load_reference_budget
         config['equal_updates'] = load_reference_budget(args.equal_updates_reference, args.equal_updates_holdout, config)
+    branches_only = getattr(args, 'branches_only', False)
+    if branches_only:
+        config['branches_only'] = True
+        for key in ('gate_schedule', 'gate_updates', 'gate_lr_clock', 'gate_lr', 'fusion_preprocessing',
+                    'fusion_asl', 'fusion_init', 'fusion_input'):
+            config.pop(key, None)
     if args.stop_after_task is not None and not 0 <= args.stop_after_task < config['tasks']:
         raise ValueError('stop-after-task exceeds configured task range')
     if (root/'config.json').exists() and read(root/'config.json') != config:
@@ -473,7 +479,7 @@ def train(args):
         if equal_budget and read(args.equal_updates_holdout/'train_image_roles.json') != roles:
             raise ValueError('The original 90/10 image roles did not replay')
         write(split_path, roles)
-        gate_data = fusion_source(source)
+        gate_data = None if branches_only else fusion_source(source)
     set_seed(config['seed'], tf32=True)
     model = make_model(config)
     last = root/'epoch_recovery'/'latest.pth'
@@ -500,8 +506,9 @@ def train(args):
                          for name in ('center', 'a', 'b', 'c', 'center_b')}
         indices, _ = fit_calibration_indices(source, task_indices(task), 0.)
         if sample_mode:
-            gate_opts = {name: GateOptimizer(model.gates[task][name], config)
-                         for name in (*SAMPLE_GATES[args.mode], *config.get('fill_table_readouts', ()))}
+            if not branches_only:
+                gate_opts = {name: GateOptimizer(model.gates[task][name], config)
+                             for name in (*SAMPLE_GATES[args.mode], *config.get('fill_table_readouts', ()))}
             for name in config.get('fill_table_readouts', ()):
                 if name in ('global_relation', 'task_summary', 'shared_static'):
                     gate_opts[name] = GateOptimizer(model.gates[task][name], {**config, 'mode': 'multi'})
@@ -544,7 +551,7 @@ def train(args):
                     gate.load_state_dict(state['gate_optimizers'][name])
                 restore_rng(state['rng'])
                 history = state['history']
-                if config['mode'] == 'direction' or sample_mode:
+                if gate_opts and (config['mode'] == 'direction' or sample_mode):
                     expected = sum(r['gate_schedule']['updates_this_epoch'] for r in history)
                     if any(g.updates != (sum(r['updates'] for r in history) if name in ('global_relation', 'task_summary', 'shared_static') else expected)
                            or g.scheduler.last_epoch != (len(history) if name in ('global_relation', 'task_summary', 'shared_static') else expected)
@@ -554,7 +561,7 @@ def train(args):
                 raise RuntimeError('Epoch recovery does not match completed task chain')
             del state
         for epoch in range(len(history)+1, config['epochs']+1):
-            if sample_mode:
+            if sample_mode and not branches_only:
                 gate_reports, gate_schedule = train_gate_sweep(
                     model, gate_data, fusion_indices, task, epoch, config,
                     {name: opt for name, opt in gate_opts.items()
@@ -567,7 +574,7 @@ def train(args):
             if equal_budget:
                 from scripts.emotic.d9_equal_update_budget import check_epoch_budget
                 check_epoch_budget(task, epoch, config, optimizer, scheduler, row)
-            if sample_mode:
+            if sample_mode and not branches_only:
                 row.update(train_readouts=gate_reports, gate_schedule=gate_schedule)
             history.append(row)
             scheduler.step()
@@ -604,6 +611,8 @@ def main():
     parser.add_argument('--mode', required=True, choices=('fixed', 'static', 'person', 'multi', 'direction', *SAMPLE_MODES))
     parser.add_argument('--protect-branches', action='store_true',
                         help='Block fusion gradients into the three branches (automatic in multi mode).')
+    parser.add_argument('--branches-only', action='store_true',
+                        help='Train only three independent supervised branches, with no fusion readouts.')
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--micro-batch-size', type=int, default=8)
     parser.add_argument('--workers', type=int, default=4)
@@ -616,6 +625,8 @@ def main():
                         help='Append protected readouts while exactly replaying the branch trajectory')
     parser.add_argument('--stop-after-task', type=int, help='Return after this zero-based task is published')
     args = parser.parse_args()
+    if args.branches_only and (args.mode not in SAMPLE_MODES or args.fill_table_gates or args.fill_replay_reference):
+        parser.error('--branches-only requires a sample split and excludes fill/replay gates')
     if (args.equal_updates_reference is None) != (args.equal_updates_holdout is None):
         parser.error('Supply both equal-updates references')
     if args.equal_updates_reference is not None and args.mode != 'sample_holdout':
