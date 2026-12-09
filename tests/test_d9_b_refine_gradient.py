@@ -1,0 +1,57 @@
+"""Check the feature direction against a direct gradient on an affine identity map."""
+import unittest
+
+import numpy as np
+import torch
+
+from scripts.emotic.d9_b_refine_predict import refine_features
+from scripts.emotic.d9_cocoer_eight_update import corrected_features
+
+
+class FeatureRefineGradientTest(unittest.TestCase):
+    def setUp(self):
+        rng = np.random.default_rng(12)
+        self.h = rng.normal(size=(4, 3, 7))
+        self.w = rng.normal(size=(3, 7))
+        self.b = rng.normal(size=3)
+        self.face = np.array([True, False, True, False])
+        self.q = np.array([[.3, .31, .9], [.1, .55, .73], [0., .39, 1.], [.5, .27, .88]])
+
+    def autograd_step(self, family):
+        from torch.nn import functional as F
+        out = self.h.copy()
+        for i, views in enumerate(self.h):
+            q = torch.tensor(self.q[i], dtype=torch.float64)
+            for v, values in enumerate(views):
+                if v == 2 and not self.face[i]:
+                    continue
+                x = torch.tensor(values)
+                a = torch.eye(len(x), dtype=x.dtype, requires_grad=True)
+                b = torch.zeros_like(x, requires_grad=True)
+                logits = torch.tensor(self.w) @ (a @ x + b) + torch.tensor(self.b)
+                if family == 'soft':
+                    loss = F.binary_cross_entropy_with_logits(logits, q, reduction='sum')
+                else:
+                    y = (q.float() > np.float32(.3)).double()
+                    gain = (q - .3).clamp(0., .7) / .7
+                    weights = torch.where(y.bool(), gain * float(np.float32(1)/np.log(np.float32(2.2))),
+                                          float(np.float32(.0001)))
+                    loss = F.binary_cross_entropy_with_logits(logits, y, weight=weights, reduction='sum')
+                da, db = torch.autograd.grad(loss, (a, b))
+                out[i, v] = ((a.detach() - .003 * da) @ x - .003 * db).numpy()
+        return out
+
+    def test_soft_and_confidence_gradients(self):
+        for family in ('soft', 'positive_conf'):
+            with self.subTest(family=family):
+                observed = refine_features(self.h, self.w, self.b, self.q, self.face, family, .003)
+                np.testing.assert_allclose(observed, self.autograd_step(family), rtol=1e-8, atol=1e-9)
+                np.testing.assert_array_equal(observed[~self.face, 2], self.h[~self.face, 2])
+
+    def test_hard_reference_and_zero_step(self):
+        expected = corrected_features(self.h, self.w, self.b, self.q, self.face, inside_lr=.003)
+        actual = refine_features(self.h, self.w, self.b, self.q, self.face, 'hard', .003)
+        np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-12)
+        for family in ('hard', 'soft', 'positive_conf'):
+            unchanged = refine_features(self.h, self.w, self.b, self.q, self.face, family, 0.)
+            np.testing.assert_array_equal(unchanged, self.h)
