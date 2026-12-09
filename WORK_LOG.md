@@ -1,3 +1,7 @@
+## 2026-12-09 历史 Full 分类增强与辅助平移排序进入正式训练
+
+隔离分支 exp/d9-full-aux-rank，运行代码 3d7f05c。历史 Task 6 Full 给予两臂相同初值。真实首两批 128 人的主图像素、标签和顺序重放通过，九项测试通过。烟测 256 人，4 步、204 个可比较的正负对，实验组有 18 个反转触发辅助排序，梯度传到分类头及 Adapter。Validation/Test 入口预检完成。上海时间 10:07:55 后两臂在 GPU 0 启动正式训练，各 1,526 人、30 轮、每轮 24 步。输出 output/d9_full_aux_rank/seed1，日志 logs/d9_full_aux_rank/seed1。 [预算核查](output/d9_full_aux_rank/seed1/smoke/paired_budget.json)
+
 ## 2026-12-09 在历史随机增强分类训练上验证辅助平移排序
 
 建立 exp/d9-full-aux-rank 独立工作树。脚本 bash scripts/emotic/run_d9_full_aux_rank.sh，两臂共用 GPU 0，以真实小批量打通双划分后启动正式训练。结果 output/d9_full_aux_rank/seed1，日志 logs/d9_full_aux_rank/seed1。保留历史数据路径、CLIP ViT-B/16、Adam 及每任务余弦调度，BF16，主参数 LR 0.0125，Adapter LR 0.0004。

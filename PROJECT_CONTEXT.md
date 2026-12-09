@@ -1,3 +1,7 @@
+## 2026-12-09 历史 Full 分类增强与辅助平移排序进入正式训练
+
+Task 7（seed 1）两组均只在历史随机裁剪和随机水平翻转的 Full 图上计算 BCE 与 Adapter-ASL，辅助图只用于同向、异图的正负人物对排序。两组排序损失权重 0 与 0.1。完整历史基准的最后 26 类 Validation/Test 为 43.3445/32.6217，对应新三类为 22.3544/12.4494。 [小批量输入及梯度核查](output/d9_full_aux_rank/seed1/smoke/paired_budget.json)
+
 ## 2026-12-09 在历史随机增强分类训练上验证辅助平移排序
 
 固定 seed 1 protected Full，Task 6 快照 41bc06d07cc481e824ac39b38873cbc11f2048902a296dcf695be85b6a45b416。Task 7 原训练 1,526 人，30 轮 × 24 次，batch 64。两组的 BCE 主分支和 ASL Adapter 均使用历史随机裁剪与翻转图，额外两张保框图只参与比较排序；权重分别取 0 和 0.1。
