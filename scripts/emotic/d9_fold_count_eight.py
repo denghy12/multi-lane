@@ -62,6 +62,39 @@ def train(k, mode, fold):
     out, prior = paths(k, mode)
     destination = out / 'branches' / f'fold{fold}'
     destination.mkdir(parents=True, exist_ok=True)
+    if mode == 'smoke':
+        # Tiny smoke complements can exhaust the safe tail of a supplement pass.
+        # Swap positions only: preserve exposure counts, batch sizes and TRAIN roles.
+        import hashlib
+        import numpy as np
+        from scripts.emotic import d9_equal_update_sampler as sampler_module
+        base_sampler = sampler_module.EqualUpdateSampler
+        class SmokeSampler(base_sampler):
+            def __iter__(self):
+                order = list(super().__iter__())
+                b = self.batch_size
+                for start in range(0, len(order), b):
+                    end = min(start + b, len(order))
+                    seen = set()
+                    for pos in range(start, end):
+                        if order[pos] in seen:
+                            for other in range(len(order)):
+                                if start <= other < end:
+                                    continue
+                                a, z = (other // b) * b, min((other // b + 1) * b, len(order))
+                                if order[other] not in order[start:end] and order[pos] not in order[a:other] + order[other+1:z]:
+                                    order[pos], order[other] = order[other], order[pos]
+                                    break
+                            else:
+                                raise ValueError('Cannot form unique-person smoke batches')
+                        seen.add(order[pos])
+                batches = [order[i:i+b] for i in range(0, len(order), b)]
+                self.audit.update(duplicate_within_batches=sum(len(x)-len(set(x)) for x in batches),
+                    extra_indices=order[self.size:],
+                    sequence_sha256=hashlib.sha256(np.asarray(order,dtype='<i8').tobytes()).hexdigest())
+                assert self.audit['duplicate_within_batches'] == 0
+                yield from order
+        sampler_module.EqualUpdateSampler = SmokeSampler
     original = stage1.reference_configuration
     def config(*args):
         result = original(*args)
