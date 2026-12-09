@@ -1,3 +1,7 @@
+## 2026-12-09 Task 0 折数对照准备
+
+用户授权快速验证折数，已实查仅 GPU 0 空闲（RTX 4090，24GB），GPU 1–7 正在运行任务。新分支 `exp/d9-fold-count` 比较 K=2/3/5，复用五折分支与同一全 TRAIN 部署三路，新训二折和三折共 5 套。仅 Task 0、seed 1，按原图分折，完整 4,817 图/5,353 评分人物，30 轮、每套 2,520 更新。第二阶段沿用 B 组 Full=1 自由逐图逐维门控，100 步 AdamW。Validation 选择折数后统一 Test，同报固定、本图、TRAIN 同条件均值、换图。入口 `bash scripts/emotic/run_d9_fold_count.sh smoke|formal`，`output/d9_fold_count/seed1/` 和 `logs/d9_fold_count/seed1/`。准备 GPU0 最多双折并行，真实 smoke 通过后启动正式。该比较限定候选折数、一个任务和一个种子。
+
 ## 2026-12-07 Full=1 五折来源与调整幅度四组执行
 
 EMOTIC B5-C3、seed 1，完成来源与幅度四组八任务。先导 Validation 选中折外自由组 B，最终 Val/Test 为 43.6268/33.1769。自由门控只换特征来源，B 比等量已见 A 高 3.2668 个 Test mAP 点 [2.7991, 3.7243]。B 本图比同条件 TRAIN 均值低 0.0140 点，区间跨零。 [完整报告](docs/d9_oof_shrink_results_20261207.md)

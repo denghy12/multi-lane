@@ -17,7 +17,7 @@ from multi_lane.track_a.runner import CLASS_ORDER, set_seed, task_indices
 from scripts.emotic.d9_a_eight_eval import read, require_digest
 from scripts.emotic.d9_cls_anchored_gate_eval import Stage, read_stage
 from scripts.emotic.d9_cls_channel_capture import BATCH, CLS_WIDTH, TASK
-from scripts.emotic.d9_full_train_oof_partition import FOLDS
+from scripts.emotic.d9_full_train_oof_partition import fold_records
 from scripts.emotic.d9_image_gate_extract import OriginalImages, group_key, keep_images, pack_images
 from scripts.emotic.d9_signed_flip_capture import model_inputs
 from scripts.emotic.d9_summary_readout import save_npz
@@ -39,15 +39,9 @@ def capture_paths(out, fold, split):
     return path, path.with_suffix('.json')
 
 
-def check_folds(path, mode):
+def check_folds(path, mode, fold=None):
     manifest = read(path)
-    if (manifest['task'], manifest['mode'], manifest['n_folds']) != (TASK, mode, FOLDS):
-        raise ValueError('Capture has an incompatible Task 0 fold manifest')
-    folds = manifest['folds']
-    if [row['fold'] for row in folds] != list(range(FOLDS)):
-        raise ValueError('Unexpected fold order')
-    if any(row['cyclic_seen_fold'] != (row['fold'] + 1) % FOLDS for row in folds):
-        raise ValueError('Cyclic TRAIN source mapping changed')
+    fold_records(manifest, mode, fold)
     return manifest
 
 
@@ -94,7 +88,7 @@ def check_validation(out, fold, mode, seal_path):
 def identity_for(out, branches, anchored, fold, split, mode, seal_path, batch, workers):
     seal = anchored / 'validation_seal.json'
     fold_path = out / 'folds.json'
-    manifest = check_folds(fold_path, mode)
+    manifest = check_folds(fold_path, mode, fold)
     folds_digest = sha256_file(fold_path)
     require_digest(seal, manifest['source_seal_sha256'])
     branch_digests = {name: sha256_file(branches / name) for name in BRANCH_FILES}
@@ -318,7 +312,7 @@ def load_capture(out, fold, split):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--mode', choices=('smoke', 'formal'), required=True)
-    p.add_argument('--fold', type=int, choices=range(FOLDS), required=True)
+    p.add_argument('--fold', type=int, required=True)
     p.add_argument('--branches', type=Path, required=True)
     p.add_argument('--anchored', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)

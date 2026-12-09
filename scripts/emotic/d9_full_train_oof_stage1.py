@@ -16,12 +16,12 @@ from multi_lane.track_a.r1_crossvit_experiment import read, write
 from multi_lane.track_a.runner import fit_calibration_indices, set_seed, task_indices
 from scripts.emotic import run_d9_relation_training as training
 from scripts.emotic.d9_equal_update_budget import check_epoch_budget, epoch_budget
+from scripts.emotic.d9_full_train_oof_partition import FOLDS, fold_records
 from scripts.emotic.d9_sample_training import describe_cohort, image_key
 from scripts.emotic.run_r1_frozen_cross_view import input_paths
 
 
 TASK = 0
-FOLDS = 5
 FULL_PEOPLE = 5353
 FULL_EPOCHS = 30
 FULL_BATCH = 64
@@ -31,10 +31,7 @@ HISTORY_ROOT = Path('../multi-lane-main-d9-sample-fusion-20261118/output/d9_samp
 
 def checked_partition(path, mode, fold, source):
     partition = read(path)
-    records = partition['folds']
-    if ((partition['task'], partition['mode'], partition['seed'], partition['n_folds'])
-            != (TASK, mode, 1, FOLDS) or [part['fold'] for part in records] != list(range(FOLDS))):
-        raise ValueError('Expected sealed Task 0 five-fold partition')
+    records = fold_records(partition, mode, fold)
 
     official_indices, _ = fit_calibration_indices(source, task_indices(TASK), 0.)
     official = {str(source.sample_ids[i]): i for i in official_indices}
@@ -98,8 +95,9 @@ def configuration(inputs, mode, fold, manifest, people, workers):
     elif budget['examples'] != people:
         raise ValueError('Formal equal-update sampling must replay the full-TRAIN scoring count')
 
+    n_folds = read(manifest)['n_folds']
     return dict(version=2, deterministic_algorithms=True, mode='sample_holdout',
-                image_split='task0_5fold_whole_original', branches_only=True, protect_branches=True,
+                image_split=f'task0_{n_folds}fold_whole_original', branches_only=True, protect_branches=True,
                 seed=1, epochs=epochs, tasks=1, batch_size=batch, micro_batch_size=batch, workers=workers,
                 precision='bf16', smoke=smoke, clip_checkpoint=str(inputs.clip_checkpoint), branches=branches,
                 clip_checkpoint_sha256=sha256_file(inputs.clip_checkpoint), fold=fold,
@@ -189,7 +187,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', choices=('smoke', 'formal'), required=True)
     parser.add_argument('--manifest', type=Path, required=True)
-    parser.add_argument('--fold', type=int, choices=range(FOLDS), required=True)
+    parser.add_argument('--fold', type=int, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--workers', type=int, default=2)
     args = parser.parse_args()
