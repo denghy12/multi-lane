@@ -1,3 +1,7 @@
+## 2026-12-09 三折/七折八任务正式实验已启动
+
+完整smoke已通过：十套模型Task1–7续训、70份CLS提取、16个门控、两组各8阶段Validation/Test成功；正式采样2100轮114300步全通过，原图跨任务归属锁定。正式Task0门控复现三折/七折，最大参数差1.42e-13/4.28e-13。正式代码5e8b99c65ae8db08b46939d6c6ec200dd491d38f，分支exp/d9-fold-count-eight，两端一致。北京时间12月9日23:41启动tmux d9_fold_3_7_eight_20261209，入口bash scripts/emotic/run_d9_fold_count_eight.sh formal，GPU0最多3并行。当前k3/fold0、k7/fold0、k3/fold1均完成Task1首轮69更新，耗时62.52/63.30/66.88秒，GPU占用18341MiB/24564MiB、利用率100%。保留完整断点自动续训；复用Task0，其余Task1–7每任务30轮，全部完成后自动提CLS、拟合各任务B门控、先Val封存再Test，报告固定/本图/TRAIN条件均值/20次换图。结果output/d9_fold_count_eight/seed1/k{3,7}/formal/eight；日志logs/d9_fold_count_eight/seed1/formal_pipeline.log，队列状态output/d9_fold_count_eight/seed1/queue/formal/run_status.json。预计启动后11–15小时，即北京时间12月10日约11:00–15:00；此估计依赖GPU0保持当前资源和I/O速度，尚未完成正式效果评估。按用户要求确认启动后结束会话，不等待整轮完成。
+
 ## 2026-12-09 八任务扩展预检修正
 
 小样本预检发现七折少数batch补齐尾部时重复人物，已仅在smoke中通过交换样本位置消除重复、保留人物曝光次数；不改变正式EqualUpdateSampler。正式两组全部2100轮/114300更新采样已模拟核验无重复。新增可复现入口 bash scripts/emotic/run_d9_fold_count_eight.sh smoke|formal，固定GPU0、BF16相关CUBLAS和线程环境；并发默认3。预检正在完成CLS提取和16个任务门控拟合及两组八阶段Val/Test，全部通过后启动formal。Task0复用、其余任务训练和B门控配置不变。
