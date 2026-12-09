@@ -1,3 +1,13 @@
+## 2026-12-09 五折三路融合：关闭跨视图注意力的消融补测
+
+用户授权在 GPU 0 并行补跑论文缺失行。新独立分支 `exp/d9-oof-no-cva`，本地 worktree `~/.codex/worktrees/d9-oof-no-cva/multi-lane-main`。对照为已有 B（有 CVA、五折 OOF、Full 分数 1 的自由逐维门控），不是旧四方向受限门控。新增 train/capture/fusion/run 四个入口，当前待 Linux 单测和真实 smoke，通过后启动正式。
+
+EMOTIC B5-C3、字母顺序八任务、seed1；原五折原图分配逐字节复用。每折和全 TRAIN 部署的 Full 按任务复用对应已归档权重并校验 SHA；Person/Face 从同一 CLIP ViT-B/16 预训练重新训练为 native，本路裁图输入，无 Cross-View Attention。共六条轨迹，每条 8×30 轮、batch64、BF16、Adam+cosine，主体 BCE/lr0.0125，Adapter ASL(负9.8/正0/clip0.05)/lr0.0004，wd0；折内补足原全量更新预算，每条共13,950步，workers2。
+
+第二阶段旧 Full 头和仿射投影冻结；三路每路 PCA32（用新部署全 TRAIN CLS 拟合）、hidden16、逐图逐维512输出，原图均衡BCE、100步AdamW(lr0.003,wd0.01)，仅 B/alpha1，不加文本。用本折未见原图的 CLS 覆盖全部当期 TRAIN；部署/Val/Test 用全量训练的 native 三路。同步报告 Full、固定起点、逐图 B、同条件 TRAIN 均值及换图；八阶段 Val 封存后才能 Test，最终给 mAP 与八阶段平均。不能将原图折外生成称为在 Test 上做五折交叉验证。
+
+入口 `python -u -m scripts.emotic.d9_oof_no_cva_run run --phase all --concurrency 3`；仅 CUDA_VISIBLE_DEVICES=0，按空闲显存至少6500MiB准入、分时启动，已有其他 chat 的 GPU0 实验保持运行不干预。输入来自现有 datasets/EMOTIC、CLIP ViT-B/16 与 face manifest；参考 `../multi-lane-main-d9-full-train-oof-eight/output/d9_full_train_oof_eight/seed1` 和历史 sample_full。输出 `output/d9_oof_no_cva/seed1/{smoke,formal}`，日志 `logs/d9_oof_no_cva/seed1`。预计完成时间须按正式实测速率估算，尚无结果，未合并 main。
+
 ## 2026-12-07 Full=1 五折来源与调整幅度四组执行
 
 EMOTIC B5-C3、seed 1，完成来源与幅度四组八任务。先导 Validation 选中折外自由组 B，最终 Val/Test 为 43.6268/33.1769。自由门控只换特征来源，B 比等量已见 A 高 3.2668 个 Test mAP 点 [2.7991, 3.7243]。B 本图比同条件 TRAIN 均值低 0.0140 点，区间跨零。 [完整报告](docs/d9_oof_shrink_results_20261207.md)
