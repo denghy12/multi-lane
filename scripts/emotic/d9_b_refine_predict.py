@@ -18,13 +18,15 @@ from scripts.emotic.d9_cocoer_eight_update import _feature_inputs, corrected_fea
 ORDER_ROOT = Path('../multi-lane-main-d9-b-text-order/output/d9_b_text_order/seed1/formal')
 
 
-def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable, family, step):
+def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable, family, step, class_gain=None):
     """One person-specific affine BCE step. Unreliable faces receive zero displacement."""
     if family == 'hard':
-        return corrected_features(aligned, head_weight, head_bias, teacher_prob, face_reliable, inside_lr=step)
+        return corrected_features(aligned, head_weight, head_bias, teacher_prob, face_reliable,
+                                  inside_lr=step, class_gain=class_gain)
     if family not in ('soft', 'positive_conf'):
         raise ValueError(f'Unsupported correction family {family}')
-    x, w, b, q, face, _ = _feature_inputs(aligned, head_weight, head_bias, teacher_prob, face_reliable, step, None)
+    x, w, b, q, face, gain = _feature_inputs(
+        aligned, head_weight, head_bias, teacher_prob, face_reliable, step, class_gain)
     result = np.empty(x.shape, dtype=np.float64)
     for start in range(0, len(x), 256):
         rows = slice(start, start + 256)
@@ -38,6 +40,8 @@ def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable
             confidence = np.clip((teacher - .3) / .7, 0., 1.)
             pos_weight = np.float32(1.) / np.log(np.float32(2.2))
             error = (prob - positive) * np.where(positive, pos_weight * confidence, np.float32(.0001))
+        if class_gain is not None:
+            error *= gain
         norm_sq = np.einsum('nvd,nvd->nv', h, h)
         delta = (step * (norm_sq + 1.))[:, :, None] * (error @ w)
         delta[~face[rows], 2] = 0.
@@ -80,8 +84,8 @@ def predict_task(stage, gate, means, q, grouped):
     original_weights = gate.forward_prepared(base)[1]
     outputs, stats = {}, {}
     ref = base.aligned.numpy()
-    for (family, step), names in grouped.items():
-        refined = refine_features(ref, w, b, q, face, family, step)
+    for (family, step, gain), names in grouped.items():
+        refined = refine_features(ref, w, b, q, face, family, step, gain)
         diff = refined - ref
         dx, _ = native_displacement(diff, gate.head_weights.numpy(), gate.full_pseudoinverse.numpy())
         np.testing.assert_array_equal(dx[~face, 2], 0.)
@@ -106,15 +110,16 @@ def predict_task(stage, gate, means, q, grouped):
 
 
 @torch.inference_mode()
-def predict_split(split, candidates, max_images=None):
+def predict_split(split, candidates, max_images=None, *, task_gains=None):
     """Predict all requested routes from one read of the frozen split's complete CLS roster."""
     if split not in ('val', 'test') or not candidates or (max_images is not None and max_images < 1):
         raise ValueError('Invalid split, empty candidate grid or invalid image limit')
-    grouped = defaultdict(list)
+    task_gains = {} if task_gains is None else task_gains
+    if not set(task_gains).issubset(candidates):
+        raise ValueError('Class gains require a corresponding evaluation method')
     for name, (family, step) in candidates.items():
         if not np.isfinite(step) or step < 0:
             raise ValueError(f'Unexpected correction strength for {name}')
-        grouped[family, float(step)].append(name)
 
     reference, summary = read_reference(split)
     seals = summary['config']['source_seals']
@@ -149,11 +154,15 @@ def predict_split(split, candidates, max_images=None):
     for task in range(last + 1):
         cols = list(task_indices(task))
         gate, means, fit_sha = load_gate(task, legacy.head_rows(state, task), sig)
+        grouped = defaultdict(list)
+        for name, (family, step) in candidates.items():
+            gain = tuple(task_gains[name][task]) if name in task_gains else None
+            grouped[family, float(step), gain].append(name)
         stage.cls = block.cls[keep, task]
         q = reference['teacher_prob'][keep][:, cols]
         head, checks = predict_task(stage, gate, means, q, grouped)
         for key, (family, step) in candidates.items():
-            if family != 'hard' or step not in (0., .001):
+            if key in task_gains or family != 'hard' or step not in (0., .001):
                 continue
             archive_key = ('mean_on' if key.endswith('_mean') else 'correct_then_route') if step else (
                 'mean_off' if key.endswith('_mean') else 'b_off')
