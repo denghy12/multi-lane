@@ -1,3 +1,7 @@
+## 2026-12-09 在历史随机增强分类训练上验证辅助平移排序
+
+建立 exp/d9-full-aux-rank 独立工作树。脚本 bash scripts/emotic/run_d9_full_aux_rank.sh，两臂共用 GPU 0，以真实小批量打通双划分后启动正式训练。结果 output/d9_full_aux_rank/seed1，日志 logs/d9_full_aux_rank/seed1。保留历史数据路径、CLIP ViT-B/16、Adam 及每任务余弦调度，BF16，主参数 LR 0.0125，Adapter LR 0.0004。
+
 ## 2026-12-09 Task 7 两臂正式训练已启动
 
 实验分支 exp/d9-shift-rank-task7，两端训练源码 7c69fbd。六项回归测试通过，256 人烟测两臂的两视图一致且旧参数未变，实验组四次更新均触发，21 个发生反转的同类比较参与惩罚。已测到分类头和 Adapter 的非零梯度，烟测的 Val 和 Test 均完整走通。12 月 9 日上海时间 09:25:50 后两组转入正式训练，GPU 0／1 并行；两组第一轮均覆盖 1,526 人、346 名可保框平移、2,795 个潜在同向比较，实验组 157 个排反。每臂共 720 步。 [实验组进度](output/d9_shift_rank/seed1/formal/rank/history/task7.json)

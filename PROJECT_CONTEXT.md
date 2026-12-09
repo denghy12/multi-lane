@@ -1,3 +1,7 @@
+## 2026-12-09 在历史随机增强分类训练上验证辅助平移排序
+
+固定 seed 1 protected Full，Task 6 快照 41bc06d07cc481e824ac39b38873cbc11f2048902a296dcf695be85b6a45b416。Task 7 原训练 1,526 人，30 轮 × 24 次，batch 64。两组的 BCE 主分支和 ASL Adapter 均使用历史随机裁剪与翻转图，额外两张保框图只参与比较排序；权重分别取 0 和 0.1。
+
 ## 2026-12-09 Task 7 两臂正式训练已启动
 
 两组均由同一个历史 Task 6 Full 快照开始。每组仅训练 Task 7 的 1,526 名 TRAIN 人物。此前已核对正式首 5 轮两臂的样本、窗口方向、同向可比对数及参数初始化完全相同，人物名单与历史正式训练 SHA256 相同。排名干预只作用于 Surprise、Sympathy、Yearning。 [真实数据预检](output/d9_shift_rank/seed1/smoke/paired_budget.json)
