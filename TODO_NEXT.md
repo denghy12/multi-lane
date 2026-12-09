@@ -1,3 +1,15 @@
+## 2026-12-09 16:24 无跨视图注意力五折正式实验已启动
+
+正式入口于北京时间 16:20:29 在 GPU 0 启动，tmux `d9_no_cva_formal_20261209`。两端执行代码 HEAD/upstream 一致为 `879faee300fb40ac8a47aecc6489c2b267d4f445`，工作树启动时 clean；之后的本条记录是文档更新，不改变运行代码。当前三套 deploy/fold0/fold1 并行，其余 fold2–4 排队，均由显存准入调度，其他 GPU/工作树不干预。
+
+预检：2项 Linux CPU 回归测试通过；6套×8任务小样本分支训练、48份 TRAIN CLS、8个 B 门控、完整八阶段 Val/Test 全部完成，Test 封存签名已复核。新评估器回放历史 B 的 fixed/本图/均值/20次换图全部八阶段预测逐值一致（最大差0）；真实新CLS读出最大误差9.54e-7，最终三路八头与各任务首次冻结权重相同。小样本不是效果结论。
+
+16:24实测 deploy/fold0/fold1 到 Task0 第6/5/3轮，最近每轮31.22–33.14秒、84更新，单进程torch保留峰值2168MiB，GPU0整卡8233MiB、99%利用率。按6×13950步及当前三并行吞吐，剩余纯训练约2.94小时；加特征提取、融合、Val/Test和波动，预计 **2026-12-09 19:30–20:30（北京时间）** 完成。此为当前吞吐估计，其他作业竞争或后续阶段耗时可改变，不是完成承诺。
+
+主日志 `logs/d9_oof_no_cva/seed1/formal_launcher.log`，逐任务日志 `formal/{deploy,fold0..fold4}.log`；状态 `output/d9_oof_no_cva/seed1/formal/run_state.json`，各套 `branches/*/progress.json`。后续自动完成所有训练、48份正式TRAIN采集、8门控、Val封存与Test，结果看 `{val,test}_metrics.json`，不要用smoke填表。本会话可结束，无需用户手动接续。
+
+smoke结果、特征/门控和日志（未复制训练checkpoint）已同步到本地主项目 `output/d9_oof_no_cva/seed1/smoke` 及对应logs；压缩包SHA256 `409e877f2249713df0881257256c318c7cade25cadfc9dd47c4d8d5e5c71c7d4` 两端一致。正式启动与16:24状态快照也已同步，正式结果完成后仍需同步归档。三个上下文文件均同步更新；未改业务配置、未合并main。
+
 ## 2026-12-09 五折三路融合：关闭跨视图注意力的消融补测
 
 用户授权在 GPU 0 并行补跑论文缺失行。新独立分支 `exp/d9-oof-no-cva`，本地 worktree `~/.codex/worktrees/d9-oof-no-cva/multi-lane-main`。对照为已有 B（有 CVA、五折 OOF、Full 分数 1 的自由逐维门控），不是旧四方向受限门控。新增 train/capture/fusion/run 四个入口，当前待 Linux 单测和真实 smoke，通过后启动正式。
