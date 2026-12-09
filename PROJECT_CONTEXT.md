@@ -1,3 +1,7 @@
+## 2026-12-09 七折替换完成并启动正式训练
+
+K2两套已按用户要求停止（各保存12轮），旧队列已标记interrupted_by_user，所有文件保留。新3/5/7完整真实smoke通过，K5 B参数与归档最大误差1.99e-14。正式代码d4a525b59920358e6c4897b419d79b7eac427b1c，两端HEAD/upstream一致。会话 `d9_fold_count_357_20261209` 已启动K7，随后K3，K5归档复用。GPU0出现其他计算进程，仍按实时余量最多双并发。新正式状态及结果 `output/d9_fold_count/seed1/compare_3_5_7/formal/`，日志 `logs/d9_fold_count/seed1/formal_3_5_7_pipeline.log`。当前未完成正式评分，最佳折数待Validation锁定。
+
 ## 2026-12-09 用户将二折替换为七折
 
 已按用户要求精确SIGINT停止二折正式训练及旧队列，保留所有K2日志与epoch恢复点。GPU0释放至41MiB。候选改为3/5/7，七折每套用约85.7%的原图；Task0 seed1、每套30轮2520更新、B门控全TRAIN100步、共同全量部署模型及Validation选K流程继续。K3和K7共10套三路按GPU0最多2并发运行，K5复用历史。先对新K7做完整smoke，新汇总输出隔离为 `output/d9_fold_count/seed1/compare_3_5_7/{smoke,formal}`，每K的三路数据仍在 `.../kK/{phase}`。本条取代此前2/3/5安排。
