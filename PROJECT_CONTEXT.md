@@ -1,3 +1,7 @@
+## 2026-12-09 八任务扩展预检修正
+
+小样本预检发现七折少数batch补齐尾部时重复人物，已仅在smoke中通过交换样本位置消除重复、保留人物曝光次数；不改变正式EqualUpdateSampler。正式两组全部2100轮/114300更新采样已模拟核验无重复。新增可复现入口 bash scripts/emotic/run_d9_fold_count_eight.sh smoke|formal，固定GPU0、BF16相关CUBLAS和线程环境；并发默认3。预检正在完成CLS提取和16个任务门控拟合及两组八阶段Val/Test，全部通过后启动formal。Task0复用、其余任务训练和B门控配置不变。
+
 ## 2026-12-09 三折与七折八任务扩展启动准备
 
 用户授权三折/七折完整8task Validation+Test，GPU0可并行，确认启动后结束会话。新分支exp/d9-fold-count-eight，新增scripts/emotic/d9_fold_count_eight.py；复用已完成的各折Task0分支与CLS，锁定原图归属后扩展到其余任务，续训Task1–7，每任务30轮batch64 BF16 workers2、原Adam学习率0.0125/adapter0.0004、cosine及原BCE/adapter ASL不变。每套后续11430次更新，共10套114300次更新。门控为B full_one、PCA32 hidden16、512维融合、每任务全TRAIN100步AdamW lr0.003 wd0.01；冻结全量三路、投影和头。两组均先Val封存再Test，报告固定、本图、TRAIN条件均值和20次换图。入口CUDA_VISIBLE_DEVICES=0 /opt/conda/envs/ddp/bin/python -u -m scripts.emotic.d9_fold_count_eight run --mode formal --concurrency 3。结果output/d9_fold_count_eight/seed1/k{3,7}/formal/eight；日志logs/d9_fold_count_eight/seed1。每折7168MiB预算，GPU0最多3并发；任务切换时进度按task+epoch比较。Task0兼容接口的validation_seal.json只作TRAIN续训输入哈希封存，不用于选择或宣称新的Validation结果。预检后启动并给出基于实际速度的ETA。
