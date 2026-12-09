@@ -1,3 +1,7 @@
+## 2026-12-09 Task 7 单 Full 平移排序训练对照
+
+同一份历史 seed 1 Full 的 Task 6 结束快照，SHA256 为 41bc06d07cc481e824ac39b38873cbc11f2048902a296dcf695be85b6a45b416。Task 7 官方 TRAIN 共 1,526 人，两组各 30 轮、batch 64、每轮 24 次更新。单中心推理，正式 Validation 封存后同批评分 Test。 新建独立分支 exp/d9-shift-rank-task7。运行 bash scripts/emotic/run_d9_shift_rank.sh，先小规模真实数据预检，再两臂并行。已有工程使用同级目录的 EMOTIC 数据和预训练 ViT-B/16。日志位于 logs/d9_shift_rank/seed1，输出位于 output/d9_shift_rank/seed1。
+
 ## 2026-12-08 固定 Full 的轻微平移与水平翻转结果
 
 在 exp/d9-full-view-ranking 上，用固定 seed 1 Full 重放 Task 1–7 各自的同一批 Validation 人物。原中心分数七次逐值一致，四项几何与像素测试通过。捕获及所有 CPU 复算产物已同步本地。七个阶段平移平均误排率均高于翻转；仅看各阶段新加入的三类，同样七次方向一致。相邻阶段共享旧头和人物，不能作独立重复。末阶段全框人群中翻转改错 29,959 对，单个方向平移改错 36,930–39,546 对。至少两个方向反复改错 46,925 对。双 Full 历史平均能修正的 27,900 对中，单个平移方向平均也能修正 47.39%，同情绪与原始分差分层的参照约 33.19%。
