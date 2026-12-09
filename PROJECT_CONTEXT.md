@@ -1,3 +1,7 @@
+## 2026-12-09 用户将二折替换为七折
+
+已按用户要求精确SIGINT停止二折正式训练及旧队列，保留所有K2日志与epoch恢复点。GPU0释放至41MiB。候选改为3/5/7，七折每套用约85.7%的原图；Task0 seed1、每套30轮2520更新、B门控全TRAIN100步、共同全量部署模型及Validation选K流程继续。K3和K7共10套三路按GPU0最多2并发运行，K5复用历史。先对新K7做完整smoke，新汇总输出隔离为 `output/d9_fold_count/seed1/compare_3_5_7/{smoke,formal}`，每K的三路数据仍在 `.../kK/{phase}`。本条取代此前2/3/5安排。
+
 ## 2026-12-09 折数对照正式启动
 
 Task0、seed1、K=2/3/5 的真实完整 smoke 已通过。原生五折清单与归档逐字段一致，所有正式折的真实30轮采样器均核验为每套2520更新且同batch无重复人物。K5门控对归档B参数最大误差1.99e-14。正式运行代码18a2f4681ee169eceb69cf7d14c7eab743fe6997，两端HEAD/upstream一致。GPU0最多双折，tmux `d9_fold_count_20261209`，二折fold0/1已启动，随后三折fold0/1/2。流程自动提CLS、拟合各K的B门控、Validation选K并封存，再评分Test及换图/共用对照。正式结果未完成。结果 `output/d9_fold_count/seed1/formal/summary.md`、状态 `run_status.json`，日志 `logs/d9_fold_count/seed1/formal_pipeline.log`。本轮只比较2/3/5的Task0单种子。

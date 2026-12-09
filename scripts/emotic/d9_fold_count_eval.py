@@ -1,4 +1,4 @@
-"""Compare Task 0 two-, three-, and five-fold training of the same B gate."""
+"""Compare Task 0 three-, five-, and seven-fold training of the same B gate."""
 
 import argparse
 import importlib.util
@@ -27,8 +27,9 @@ from scripts.emotic.d9_viewclip_swap import REPEATS, SEED, paired_donors
 from scripts.emotic.evaluate_d9_relation import write_json
 
 
-FOLDS = (2, 3, 5)
+FOLDS = (3, 5, 7)
 ROOT = Path('output/d9_fold_count/seed1')
+COMPARISON = ROOT / 'compare_3_5_7'
 ANCHOR = Path('../multi-lane-main-d9-cls-anchored-gate/output/d9_cls_anchored_gate/seed1')
 LEGACY_REPO = Path('../multi-lane-main-d9-full-train-oof-cls')
 LEGACY_OUTPUT = Path('output/d9_full_train_oof_cls/seed1')
@@ -94,7 +95,7 @@ def collect(mode, k, stage, model, loader):
 
 
 def fit(mode):
-    out = ROOT / mode
+    out = COMPARISON / mode
     out.mkdir(parents=True, exist_ok=True)
     identity = fit_identity(mode)
     weights, sidecar = out / 'fit.pt', out / 'fit.json'
@@ -148,7 +149,7 @@ def fit(mode):
 
 
 def load_models(mode, heads):
-    out = ROOT / mode
+    out = COMPARISON / mode
     info = read(out / 'fit.json')
     if info['identity'] != fit_identity(mode):
         raise ValueError('Fit inputs or code changed before evaluation')
@@ -166,7 +167,7 @@ def load_models(mode, heads):
 
 
 def validation_identity(mode):
-    out = ROOT / mode
+    out = COMPARISON / mode
     files = ('fit.pt', 'fit.json', 'val_metrics.json', 'val_predictions.npz',
              'val_swap_predictions.npz', 'val_donors.npz', 'selection.json')
     return dict(mode=mode, folds=list(FOLDS), code=code_digests(),
@@ -214,7 +215,7 @@ def comparisons(stage, scores, swapped, draws):
 
 @torch.inference_mode()
 def evaluate(mode, split):
-    out, source = ROOT / mode, ANCHOR / mode
+    out, source = COMPARISON / mode, ANCHOR / mode
     lock = out / 'validation_seal.json'
     if split == 'test' or lock.exists():
         if read(lock) != validation_identity(mode):
@@ -230,7 +231,7 @@ def evaluate(mode, split):
                               sha256_file(source_lock) if split == 'test' else None)
     heads = anchor.load_heads(stage)
     models, means = load_models(mode, heads)
-    first = models['k2']
+    first = models[f'k{FOLDS[0]}']
     prepared = first.prepare(stage)
     donor_indices, _, movable = paired_donors(stage)
     donors = torch.from_numpy(donor_indices[1:])
@@ -270,7 +271,7 @@ def evaluate(mode, split):
 
 
 def report(mode):
-    out = ROOT / mode
+    out = COMPARISON / mode
     if read(out / 'validation_seal.json') != validation_identity(mode):
         raise ValueError('Report requires matching Validation seal')
     validation, test = (read(out / f'{split}_metrics.json') for split in ('val', 'test'))

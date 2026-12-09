@@ -12,6 +12,7 @@ from scripts.emotic.run_r1_frozen_cross_view import queue
 
 
 ROOT = Path('output/d9_fold_count/seed1')
+COMPARISON = ROOT / 'compare_3_5_7'
 LOGS = Path('logs/d9_fold_count/seed1')
 ANCHOR = Path('../multi-lane-main-d9-cls-anchored-gate/output/d9_cls_anchored_gate/seed1')
 
@@ -21,11 +22,11 @@ def command(module, *arguments):
 
 
 def run(mode, concurrency):
-    root = ROOT / mode
+    root = COMPARISON / mode
     root.mkdir(parents=True, exist_ok=True)
     LOGS.mkdir(parents=True, exist_ok=True)
     jobs = []
-    for folds in (2, 3):
+    for folds in (3, 7):
         out = ROOT / f'k{folds}' / mode
         subprocess.run(command('d9_full_train_oof_partition', '--mode', mode, '--folds', folds,
                                '--anchored', ANCHOR / mode, '--out', out), check=True)
@@ -37,7 +38,7 @@ def run(mode, concurrency):
                                              '--workers', 2)))
     queue(jobs, LOGS, root, 'train', concurrency=concurrency)
     captures = []
-    for folds in (2, 3):
+    for folds in (3, 7):
         out = ROOT / f'k{folds}' / mode
         for fold in range(folds):
             captures.append(dict(name=f'{mode}_capture_k{folds}_fold{fold}', memory_mib=9000,
@@ -56,10 +57,10 @@ def main():
     parser.add_argument('--concurrency', type=int, choices=(1, 2), default=2)
     args = parser.parse_args()
     os.environ['CUDA_VISIBLE_DEVICES'] = '0'
-    root = ROOT / args.mode
+    root = COMPARISON / args.mode
     root.mkdir(parents=True, exist_ok=True)
     status = dict(mode=args.mode, started_at=time.time(), gpu=0, concurrency=args.concurrency,
-                  candidates=[2, 3, 5], new_branch_sets=5, reused_branch_sets=5)
+                  candidates=[3, 5, 7], new_branch_sets=10, reused_branch_sets=5)
     write_json(root / 'run_status.json', dict(status, status='running'))
     try:
         run(args.mode, args.concurrency)
