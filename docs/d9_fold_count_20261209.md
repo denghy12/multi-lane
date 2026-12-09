@@ -25,3 +25,7 @@ EMOTIC B5-C3 Task 0、seed 1，TRAIN 4,817 原图、5,353 评分人物，Validat
 ## GPU0 调度修正
 
 2026-12-09用户要求提高显存利用。旧队列中宿主机与容器PID不一致，造成已占显存被重复预留。训练改为最多3并发，每新折7168 MiB、全局余量1024 MiB；本次启动完成新epoch后额外预留降至512 MiB。特征提取维持原队列、最多2并发。训练数据、batch、学习率、更新次数及数值流程未改。旧Full头、projection、门控与Validation/Test协议未改。中断未完成epoch后恢复并重放该epoch，已完成epoch不重复更新。GPU已100%计算利用率，显存增加本身不视为加速证据。
+
+## 2026-12-09 GPU0 已提升为两折实际并行
+
+显存调度修正通过本地/远程五项测试及复用smoke端到端校验。运行代码 `d6d03fd4e805fd4b7fa37c1e77a495434851e4e1`，新会话 `d9_fold_count_gpu0_fill_20261209`；仅停止本实验原进程组，从七折fold0的第22轮完整断点恢复。已核验fold0完成第23轮、fold1完成第1轮，两者均84次更新、skipped=0、fp32_retries=0，各轮约97.1/97.3秒。GPU0实测已用20558 MiB/总24564 MiB、空闲3524 MiB、计算利用率100%；其他三个训练主进程仍在。调度上限3，当前显存实际容纳2折，保留全局1024 MiB和每个已运行折512 MiB额外余量。每折实际约6 GiB，余量不足增加第三折。与此前本实验单折约72秒一轮相比，首轮观察本实验合计吞吐改善，未代表其他任务或整次运行加速结论。入口、训练和评估协议不变；新日志 `logs/d9_fold_count/seed1/formal_gpu0_fill_pipeline.log`，核验记录 `output/d9_fold_count/seed1/compare_3_5_7/formal/gpu0_fill_verified.json`。二折已清理，后续只比较3/5/7。
