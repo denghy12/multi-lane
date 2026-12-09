@@ -180,7 +180,7 @@ def comparisons(stage, scores, swapped, draws):
                                *(swapped[f'k{k}'] for k in FOLDS)])
     counts = np.bincount(stage.inverse.numpy())
     groups = np.split(np.argsort(stage.inverse.numpy(), kind='stable'), counts.cumsum()[:-1])
-    losses = np.stack([per_image_bce(stage, torch.from_numpy(row)).numpy() for row in combined])
+    losses = np.stack([per_image_bce(stage, torch.from_numpy(row)) for row in combined])
 
     def values(vector):
         result = dict(zip(names, vector[:len(names)]))
