@@ -1,4 +1,4 @@
-"""Run a Task 0 fold-count comparison with two GPU 0 workers."""
+"""Run a Task 0 fold-count comparison with memory-admitted GPU 0 workers."""
 
 import argparse
 import os
@@ -9,6 +9,7 @@ import time
 
 from scripts.emotic.evaluate_d9_relation import write_json
 from scripts.emotic.run_r1_frozen_cross_view import queue
+from scripts.emotic.d9_fold_queue import JOB_MEMORY_MIB, train_queue
 
 
 ROOT = Path('output/d9_fold_count/seed1')
@@ -31,12 +32,13 @@ def run(mode, concurrency):
         subprocess.run(command('d9_full_train_oof_partition', '--mode', mode, '--folds', folds,
                                '--anchored', ANCHOR / mode, '--out', out), check=True)
         for fold in range(folds):
-            jobs.append(dict(name=f'{mode}_k{folds}_fold{fold}', memory_mib=9000,
+            jobs.append(dict(name=f'{mode}_k{folds}_fold{fold}', memory_mib=JOB_MEMORY_MIB,
+                             progress=out / 'branches' / f'fold{fold}' / 'progress.json',
                              command=command('d9_full_train_oof_stage1', '--mode', mode,
                                              '--manifest', out / 'folds.json', '--fold', fold,
                                              '--output', out / 'branches' / f'fold{fold}',
                                              '--workers', 2)))
-    queue(jobs, LOGS, root, 'train', concurrency=concurrency)
+    train_queue(jobs, LOGS, root, concurrency=concurrency)
     captures = []
     for folds in (7, 3):
         out = ROOT / f'k{folds}' / mode
@@ -46,7 +48,7 @@ def run(mode, concurrency):
                                                  '--fold', fold, '--split', 'train', '--out', out,
                                                  '--branches', out / 'branches' / f'fold{fold}',
                                                  '--anchored', ANCHOR / mode, '--workers', 2)))
-    queue(captures, LOGS, root, 'capture', concurrency=concurrency)
+    queue(captures, LOGS, root, 'capture', concurrency=min(concurrency, 2))
     for stage in ('fit', 'val', 'test', 'report'):
         subprocess.run(command('d9_fold_count_eval', stage, '--mode', mode), check=True)
 
@@ -54,12 +56,13 @@ def run(mode, concurrency):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=('smoke', 'formal'))
-    parser.add_argument('--concurrency', type=int, choices=(1, 2), default=2)
+    parser.add_argument('--concurrency', type=int, choices=(1, 2, 3), default=3)
     args = parser.parse_args()
     os.environ['CUDA_VISIBLE_DEVICES'] = '0'
     root = COMPARISON / args.mode
     root.mkdir(parents=True, exist_ok=True)
     status = dict(mode=args.mode, started_at=time.time(), gpu=0, concurrency=args.concurrency,
+                  train_job_memory_mib=JOB_MEMORY_MIB,
                   candidates=[3, 5, 7], new_branch_sets=10, reused_branch_sets=5)
     write_json(root / 'run_status.json', dict(status, status='running'))
     try:
