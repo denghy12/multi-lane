@@ -1,3 +1,7 @@
+## 2026-12-09 三折与七折八任务扩展启动准备
+
+用户授权三折/七折完整8task Validation+Test，GPU0可并行，确认启动后结束会话。新分支exp/d9-fold-count-eight，新增scripts/emotic/d9_fold_count_eight.py；复用已完成的各折Task0分支与CLS，锁定原图归属后扩展到其余任务，续训Task1–7，每任务30轮batch64 BF16 workers2、原Adam学习率0.0125/adapter0.0004、cosine及原BCE/adapter ASL不变。每套后续11430次更新，共10套114300次更新。门控为B full_one、PCA32 hidden16、512维融合、每任务全TRAIN100步AdamW lr0.003 wd0.01；冻结全量三路、投影和头。两组均先Val封存再Test，报告固定、本图、TRAIN条件均值和20次换图。入口CUDA_VISIBLE_DEVICES=0 /opt/conda/envs/ddp/bin/python -u -m scripts.emotic.d9_fold_count_eight run --mode formal --concurrency 3。结果output/d9_fold_count_eight/seed1/k{3,7}/formal/eight；日志logs/d9_fold_count_eight/seed1。每折7168MiB预算，GPU0最多3并发；任务切换时进度按task+epoch比较。Task0兼容接口的validation_seal.json只作TRAIN续训输入哈希封存，不用于选择或宣称新的Validation结果。预检后启动并给出基于实际速度的ETA。
+
 ## 2026-12-09 三/五/七折Task 0对照完成
 
 十套新增三路（3+7）均完成30轮2520更新、无跳步或FP32重试，十份CLS提取成功，第二阶段均用4817张TRAIN原图。当前B固定起点、三折、五折、七折的Val/Test mAP依次为61.3520/54.3852、61.8799/54.5977、61.9024/54.8133、61.4224/54.8494。Validation预先选中五折；七折Test只比五折高0.0361点，95%原图区间[-0.3282,+0.4132]，没有稳定优势证据。五折本图/同条件TRAIN平均/换图Test为54.8133/54.8073/54.8223，逐图额外排序收益仍未验证。折外TRAIN初始BCE随3/5/7从0.209184降到0.203938、0.199431，支持更大训练补集改善基础组合误差，但不是最终门控收益保证。固定起点使用softmax([1,0,0])，不可直接当作历史64/16/20的54.5688基准。建议保留五折并以同条件TRAIN平均为强对照，暂不因本轮Test微差增加折数。正式21份结果已回传且SHA一致，134组存盘预测独立复算最大误差2.84e-14，Validation封存与Test绑定均核验通过，详见 `docs/d9_fold_count_20261209.md` 和 `output/d9_fold_count/seed1/compare_3_5_7/formal/`。结果仅Task0 seed1，未扩八任务。

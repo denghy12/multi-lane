@@ -13,7 +13,8 @@ WARM_JOB_HEADROOM_MIB = 512
 
 def progress_epoch(path):
     try:
-        return int(json.loads(Path(path).read_text())['epoch'])
+        row = json.loads(Path(path).read_text())
+        return int(row.get('task', 0)) * 1000 + int(row['epoch'])
     except (OSError, ValueError, KeyError, TypeError):
         return 0
 
