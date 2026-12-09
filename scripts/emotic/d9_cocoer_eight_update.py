@@ -47,6 +47,60 @@ def shuffled_teacher_indices(image_ids, face_reliable, seed=1):
     return donors
 
 
+def _feature_batch(h, w, b, q, face, inside_lr, gain):
+    # Match the float32 dynamic weights of CocoER DiscreteLoss before promotion.
+    pos_weight = np.float32(1.) / np.log(np.float32(2.2))
+    neg_weight = np.float32(0.0001)
+    target = hard_prompt(q)[:, None, :]
+    logits = h @ w.T + b
+    probability = np.exp(-np.logaddexp(0., -logits))
+    error = (probability - target) * np.where(target, pos_weight, neg_weight) * gain
+    # One gradient step on an initially identity linear layer, including bias,
+    # changes its output on this person by -lr (||h||² + 1) times dL/dh.
+    norm_sq = np.einsum('nvd,nvd->nv', h, h)
+    correction = (inside_lr * (norm_sq + 1.))[:, :, None] * (error @ w)
+    correction[~face, 2] = 0.
+    return h - correction
+
+
+def _feature_inputs(aligned, head_weight, head_bias, teacher_prob, face_reliable, inside_lr, class_gain):
+    x = np.asarray(aligned)
+    w = np.asarray(head_weight, dtype=np.float64)
+    b = np.asarray(head_bias, dtype=np.float64)
+    q = np.asarray(teacher_prob)
+    face = np.asarray(face_reliable)
+    if (x.ndim != 3 or x.shape[1] != 3 or not len(x)
+            or w.ndim != 2 or not len(w) or w.shape[1] != x.shape[-1] or b.shape != (len(w),)
+            or q.shape != (len(x), len(w)) or face.shape != (len(x),) or face.dtype != np.bool_
+            or not np.isfinite(inside_lr) or inside_lr < 0):
+        raise ValueError('Incompatible CLS, task head, teacher, face flag or step size')
+    if (not np.isfinite(q).all() or np.any((q < 0) | (q > 1))
+            or not np.isfinite(w).all() or not np.isfinite(b).all()):
+        raise ValueError('Expected finite task head and teacher probabilities in [0,1]')
+    gain = np.ones(len(w)) if class_gain is None else np.asarray(class_gain, dtype=np.float64)
+    if gain.shape != b.shape or not np.isfinite(gain).all() or np.any((gain < 0) | (gain > 1)):
+        raise ValueError('Expected one correction gain in [0,1] per task class')
+
+    if not np.isfinite(x).all():
+        raise ValueError('Expected finite aligned CLS')
+    return x, w, b, q, face, gain
+
+
+def corrected_features(aligned, head_weight, head_bias, teacher_prob, face_reliable,
+                       inside_lr=.001, class_gain=None):
+    """Expose the same per-person affine update used by affine_logits, before routing."""
+    x, w, b, q, face, gain = _feature_inputs(
+        aligned, head_weight, head_bias, teacher_prob, face_reliable, inside_lr, class_gain)
+    result = np.empty(x.shape, dtype=np.float64)
+    for start in range(0, len(x), 256):
+        rows = slice(start, start + 256)
+        result[rows] = _feature_batch(np.asarray(x[rows], dtype=np.float64), w, b,
+                                      q[rows], face[rows], inside_lr, gain)
+    if not np.isfinite(result).all():
+        raise ValueError('Nonfinite corrected features')
+    return result
+
+
 def affine_logits(aligned, weights, head_weight, head_bias, teacher_prob, face_reliable,
                   inside_lr=0.001, class_gain=None):
     """Return original and corrected [person, class] logits on the same frozen gates.
@@ -56,48 +110,23 @@ def affine_logits(aligned, weights, head_weight, head_bias, teacher_prob, face_r
     computes the published hidden output of the affine control; the temporary
     QP-updated branch logits are not inputs to the old Full fusion head.
     """
-    x = np.asarray(aligned)
+    x, w, b, q, face, gain = _feature_inputs(
+        aligned, head_weight, head_bias, teacher_prob, face_reliable, inside_lr, class_gain)
     gates = np.asarray(weights)
-    w = np.asarray(head_weight, dtype=np.float64)
-    b = np.asarray(head_bias, dtype=np.float64)
-    q = np.asarray(teacher_prob)
-    face = np.asarray(face_reliable)
-    if (x.ndim != 3 or x.shape[1] != 3 or gates.shape != x.shape or not len(x)
-            or w.ndim != 2 or not len(w) or w.shape[1] != x.shape[-1] or b.shape != (len(w),)
-            or q.shape != (len(x), len(w)) or face.shape != (len(x),) or face.dtype != np.bool_
-            or not np.isfinite(inside_lr) or inside_lr < 0):
-        raise ValueError('Incompatible CLS, gates, task head, teacher, face flag or step size')
-    if (not np.isfinite(q).all() or np.any((q < 0) | (q > 1))
-            or not np.isfinite(w).all() or not np.isfinite(b).all()):
-        raise ValueError('Expected finite task head and teacher probabilities in [0,1]')
-    gain = np.ones(len(w)) if class_gain is None else np.asarray(class_gain, dtype=np.float64)
-    if gain.shape != b.shape or not np.isfinite(gain).all() or np.any((gain < 0) | (gain > 1)):
-        raise ValueError('Expected one correction gain in [0,1] per task class')
-
-    # Match the float32 dynamic weights of CocoER DiscreteLoss before promotion.
-    pos_weight = np.float32(1.) / np.log(np.float32(2.2))
-    neg_weight = np.float32(0.0001)
+    if gates.shape != x.shape:
+        raise ValueError('Expected one weight per person, view and channel')
     off = np.empty(q.shape, dtype=np.float64)
     on = np.empty_like(off)
     for start in range(0, len(x), 256):
         rows = slice(start, start + 256)
         h = np.asarray(x[rows], dtype=np.float64)
         a = np.asarray(gates[rows], dtype=np.float64)
-        if (not np.isfinite(h).all() or not np.isfinite(a).all() or (a < 0).any()
-                or not np.allclose(a.sum(axis=1), 1., atol=1e-6, rtol=0)
-                or a[~face[rows], 2].any()):
-            raise ValueError('Expected finite CLS and normalized, face-masked gates')
+        if (not np.isfinite(a).all() or (a < 0).any()
+                or not np.allclose(a.sum(axis=1), 1., atol=1e-6, rtol=0) or a[~face[rows], 2].any()):
+            raise ValueError('Expected normalized, face-masked gates')
         off[rows] = (a * h).sum(axis=1) @ w.T + b
-        target = hard_prompt(q[rows])[:, None, :]
-        logits = h @ w.T + b
-        probability = np.exp(-np.logaddexp(0., -logits))
-        error = (probability - target) * np.where(target, pos_weight, neg_weight) * gain
-        # One gradient step on an initially identity linear layer, including bias,
-        # changes its output on this person by -lr (||h||² + 1) times dL/dh.
-        norm_sq = np.einsum('nvd,nvd->nv', h, h)
-        correction = (inside_lr * (norm_sq + 1.))[:, :, None] * (error @ w)
-        correction[~face[rows], 2] = 0.
-        on[rows] = (a * (h - correction)).sum(axis=1) @ w.T + b
+        corrected = _feature_batch(h, w, b, q[rows], face[rows], inside_lr, gain)
+        on[rows] = (a * corrected).sum(axis=1) @ w.T + b
     if not np.isfinite(off).all() or not np.isfinite(on).all():
         raise ValueError('Nonfinite affine readout')
     return off, on
