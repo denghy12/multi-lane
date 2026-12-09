@@ -26,7 +26,7 @@ def run(mode, concurrency):
     root.mkdir(parents=True, exist_ok=True)
     LOGS.mkdir(parents=True, exist_ok=True)
     jobs = []
-    for folds in (3, 7):
+    for folds in (7, 3):
         out = ROOT / f'k{folds}' / mode
         subprocess.run(command('d9_full_train_oof_partition', '--mode', mode, '--folds', folds,
                                '--anchored', ANCHOR / mode, '--out', out), check=True)
@@ -38,7 +38,7 @@ def run(mode, concurrency):
                                              '--workers', 2)))
     queue(jobs, LOGS, root, 'train', concurrency=concurrency)
     captures = []
-    for folds in (3, 7):
+    for folds in (7, 3):
         out = ROOT / f'k{folds}' / mode
         for fold in range(folds):
             captures.append(dict(name=f'{mode}_capture_k{folds}_fold{fold}', memory_mib=9000,
