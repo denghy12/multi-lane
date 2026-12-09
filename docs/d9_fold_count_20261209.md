@@ -12,7 +12,7 @@ EMOTIC B5-C3 Task 0、seed 1，TRAIN 4,817 原图、5,353 评分人物，Validat
 
 ## 执行
 
-入口 `bash scripts/emotic/run_d9_fold_count.sh smoke`，成功后运行 `bash scripts/emotic/run_d9_fold_count.sh formal`。GPU0 最多并发两个独立折，每任务预留 9GB，启动前核验显存。smoke 为真实小人群、一轮、batch4，门控5步。正式训练3+7共10套，五折原生CLS从 ../multi-lane-main-d9-full-train-oof-cls 读取原身份签名。阶段1保持原epoch恢复点。每K模型仍在output/d9_fold_count/seed1/kK；新比较结果在output/d9_fold_count/seed1/compare_3_5_7，日志logs/d9_fold_count/seed1。
+入口 `bash scripts/emotic/run_d9_fold_count.sh smoke`，成功后运行 `bash scripts/emotic/run_d9_fold_count.sh formal`。GPU0 训练最多3并发，按实时显存准入；每新折7168 MiB、全局余量1024 MiB，新epoch完成后额外预留512 MiB。特征提取沿用原队列，最多2并发。smoke 为真实小人群、一轮、batch4，门控5步。正式训练3+7共10套，五折原生CLS从 ../multi-lane-main-d9-full-train-oof-cls 读取原身份签名。阶段1保持原epoch恢复点。每K模型仍在output/d9_fold_count/seed1/kK；新比较结果在output/d9_fold_count/seed1/compare_3_5_7，日志logs/d9_fold_count/seed1。
 
 ## 评估
 
@@ -20,4 +20,8 @@ EMOTIC B5-C3 Task 0、seed 1，TRAIN 4,817 原图、5,353 评分人物，Validat
 
 ## 当前状态
 
-二折曾停在第12轮，随后按用户要求清理正式/smoke断点、CLS缓存和专属日志，释放服务器约233.29 MiB；已核验三折、七折清单和新比较预检文件未变。旧混合汇总仅作历史留痕，不用于本轮。新3/5/7完整真实smoke通过，K5重拟合B门控与历史参数最大绝对误差1.99e-14。正式训练已启动，会话d9_fold_count_357_20261209，代码d4a525b59920358e6c4897b419d79b7eac427b1c，两端HEAD/upstream一致。先K7再K3，GPU0按实时余量最多两个独立折并行。GPU0上同时出现其他计算进程，因此实际并发可能低于上限。正式评分尚未完成。
+二折曾停在第12轮，随后按用户要求清理正式/smoke断点、CLS缓存和专属日志，释放服务器约233.29 MiB；已核验三折、七折清单和新比较预检文件未变。旧混合汇总仅作历史留痕，不用于本轮。新3/5/7完整真实smoke通过，K5重拟合B门控与历史参数最大绝对误差1.99e-14。正式训练已启动，会话d9_fold_count_357_20261209，代码d4a525b59920358e6c4897b419d79b7eac427b1c，两端HEAD/upstream一致。先K7再K3，GPU0按实时余量最多三个独立训练折并行。GPU0上同时出现其他计算进程，因此实际并发可能低于上限。正式评分尚未完成。
+
+## GPU0 调度修正
+
+2026-12-09用户要求提高显存利用。旧队列中宿主机与容器PID不一致，造成已占显存被重复预留。训练改为最多3并发，每新折7168 MiB、全局余量1024 MiB；本次启动完成新epoch后额外预留降至512 MiB。特征提取维持原队列、最多2并发。训练数据、batch、学习率、更新次数及数值流程未改。旧Full头、projection、门控与Validation/Test协议未改。中断未完成epoch后恢复并重放该epoch，已完成epoch不重复更新。GPU已100%计算利用率，显存增加本身不视为加速证据。
