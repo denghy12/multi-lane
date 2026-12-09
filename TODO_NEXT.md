@@ -1,3 +1,7 @@
+## 2026-12-09 折数对照正式启动
+
+Task0、seed1、K=2/3/5 的真实完整 smoke 已通过。原生五折清单与归档逐字段一致，所有正式折的真实30轮采样器均核验为每套2520更新且同batch无重复人物。K5门控对归档B参数最大误差1.99e-14。正式运行代码18a2f4681ee169eceb69cf7d14c7eab743fe6997，两端HEAD/upstream一致。GPU0最多双折，tmux `d9_fold_count_20261209`，二折fold0/1已启动，随后三折fold0/1/2。流程自动提CLS、拟合各K的B门控、Validation选K并封存，再评分Test及换图/共用对照。正式结果未完成。结果 `output/d9_fold_count/seed1/formal/summary.md`、状态 `run_status.json`，日志 `logs/d9_fold_count/seed1/formal_pipeline.log`。本轮只比较2/3/5的Task0单种子。
+
 ## 2026-12-09 Task 0 折数对照准备
 
 用户授权快速验证折数，已实查仅 GPU 0 空闲（RTX 4090，24GB），GPU 1–7 正在运行任务。新分支 `exp/d9-fold-count` 比较 K=2/3/5，复用五折分支与同一全 TRAIN 部署三路，新训二折和三折共 5 套。仅 Task 0、seed 1，按原图分折，完整 4,817 图/5,353 评分人物，30 轮、每套 2,520 更新。第二阶段沿用 B 组 Full=1 自由逐图逐维门控，100 步 AdamW。Validation 选择折数后统一 Test，同报固定、本图、TRAIN 同条件均值、换图。入口 `bash scripts/emotic/run_d9_fold_count.sh smoke|formal`，`output/d9_fold_count/seed1/` 和 `logs/d9_fold_count/seed1/`。准备 GPU0 最多双折并行，真实 smoke 通过后启动正式。该比较限定候选折数、一个任务和一个种子。

@@ -20,4 +20,4 @@ EMOTIC B5-C3 Task 0、seed 1，TRAIN 4,817 原图、5,353 评分人物，Validat
 
 ## 当前状态
 
-代码准备与核验中，尚未启动效果实验。
+完整真实 smoke 已通过。K5 重拟合 B 门控与历史参数最大绝对误差 1.99e-14。正式于 2026-12-09 启动，代码 18a2f4681ee169eceb69cf7d14c7eab743fe6997，GPU0 最多双折，tmux d9_fold_count_20261209。两端 HEAD/upstream 一致，代码树 clean。二折两套正在训练，三折三套排队。正式结果待完成。
