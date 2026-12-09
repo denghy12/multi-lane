@@ -85,8 +85,11 @@ def blank_capture(reference):
                    reference=torch.empty_like(reference.reference))
 
 
-def collect_train(out, full_stage, full_readout, partition):
+def collect_train(out, full_stage, full_readout, partition, capture_loader=None):
     from scripts.emotic.d9_full_train_oof_capture import load_capture
+
+    if capture_loader is None:
+        capture_loader = load_capture
 
     full_prepared = full_readout.prepare(full_stage)
     assembled = {'full_seen': full_prepared, **{arm: blank_capture(full_prepared) for arm in ARMS[1:]}}
@@ -94,7 +97,7 @@ def collect_train(out, full_stage, full_readout, partition):
     review = {arm: np.zeros(len(full_stage.image_ids), dtype=np.int8) for arm in ARMS[1:]}
     for fold, row in enumerate(folds):
         seen = row['cyclic_seen_fold']
-        fold_stage, heads = load_capture(out, fold, 'train')
+        fold_stage, heads = capture_loader(out, fold, 'train')
         expected_images = set(row['holdout_images']) | set(folds[seen]['holdout_images'])
         if set(fold_stage.image_ids.tolist()) != expected_images:
             raise ValueError(f'Incomplete held-out or cyclic seen TRAIN capture from fold {fold}')
