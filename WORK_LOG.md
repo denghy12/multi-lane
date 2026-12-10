@@ -1,3 +1,7 @@
+## 2026-12-10 按用户要求迁回GPU0
+
+用户要求GPU1上本实验迁回GPU0。已精确停止自身尾段调度进程组184942，七折fold6保存到Task7 epoch25（尚余5轮）；其他九套模型和CLS已完成。调度新增D9_TRAIN_GPU参数，设置为0继续全部后续工作，原数值训练与融合代码不变。原断点与缓存保留；准备Git同步后从GPU0恢复，GPU1不再承载本实验。
+
 ## 2026-12-10 双GPU尾段分工已生效
 
 九套三路已完成（全部三折、七折fold0–5）。已只中断本实验原进程组159199，将七折fold6从Task1 epoch2完整断点迁到GPU1；已核验GPU1完成epoch3、69更新、skipped=0、FP32 retries=0。GPU0同时最多4进程提取已完成模型的CLS，先行推进后处理；两卡环境变量CUDA_VISIBLE_DEVICES分别核验为0/1。新增尾段调度cdf635b1b3f053dc38d0731834965eb1b152c2b9，tmux d9_fold_eight_dual_20261210，日志logs/d9_fold_count_eight/seed1/formal_dual_gpu.log，状态queue/formal/queue_dual_gpu.json；后续保持原两组8任务融合/先Val封存再Test自动流程。原wrapper及数值配置未改，Task0拟合身份有效。当前GPU0采样显存8763MiB、算力利用率100%，GPU1显存6123MiB；用户要求的两卡显存90%未实现，因为仅余一套约6GiB训练，剩余任务的有效工作不足，未通过占位分配或重复任务填充显存。训练、CLS缓存、数据、旧产物均保留。新GPU查询失败会延期准入，已有子任务继续；计划/迁移记录在output/d9_fold_count_eight/seed1/dual_gpu_*.json。

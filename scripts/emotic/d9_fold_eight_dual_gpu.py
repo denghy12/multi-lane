@@ -9,6 +9,8 @@ import time
 
 ROOT = Path('output/d9_fold_count_eight/seed1')
 LOGS = Path('logs/d9_fold_count_eight/seed1')
+TRAIN_GPU = int(os.environ.get('D9_TRAIN_GPU', '1'))
+assert TRAIN_GPU in (0, 1)
 PAIRS = [(k, f) for k in (3, 7) for f in range(k)]
 
 
@@ -79,7 +81,7 @@ def run():
     running, done, failures = [], set(), []
     initial_remaining = [(k, f) for k, f in PAIRS if not complete(k, f)]
     write(ROOT/'dual_gpu_plan.json', dict(time=time.time(),remaining_training=initial_remaining,
-          train_gpu=1,capture_gpu=0,capture_limit=4,job_memory_mib=6144,headroom_mib=1024))
+          train_gpu=TRAIN_GPU,capture_gpu=0,capture_limit=4,job_memory_mib=6144,headroom_mib=1024))
     while len(done) < len(PAIRS) or running:
         for e in running[:]:
             code = e['process'].poll()
@@ -101,9 +103,9 @@ def run():
         if not any(e['action'] == 'train' for e in running):
             pending = [(k, f) for k, f in PAIRS if not complete(k, f)]
             if pending:
-                free = free_memory(1)
+                free = free_memory(TRAIN_GPU)
                 if free >= 8192:
-                    running.append(start('train', *pending[0], 1))
+                    running.append(start('train', *pending[0], TRAIN_GPU))
         captures = [e for e in running if e['action'] == 'capture']
         active = {(e['k'], e['fold']) for e in running}
         candidates = [(k, f) for k, f in PAIRS if complete(k, f) and (k, f) not in active | done]
@@ -111,7 +113,7 @@ def run():
             free = free_memory(0)
             if free - sum(reserve(e) for e in captures) >= 7168:
                 running.append(start('capture', *candidates[0], 0))
-        state = dict(status='running', time=time.time(), train_gpu=1,capture_gpu=0,
+        state = dict(status='running', time=time.time(), train_gpu=TRAIN_GPU,capture_gpu=0,
                      running=[dict(name=e['name'],pid=e['process'].pid,gpu=e['gpu']) for e in running],
                      captured=sorted(done), remaining_training=[p for p in PAIRS if not complete(*p)])
         write(ROOT/'queue/formal/queue_dual_gpu.json', state)
