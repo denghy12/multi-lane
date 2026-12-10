@@ -5,6 +5,8 @@ No examples are reused across epochs; random augmentations remain freshly drawn.
 Only training inputs are queued, never unused padding tensors.
 """
 from collections import deque
+import os
+import json
 import torch
 from torch.utils.data import DataLoader
 
@@ -62,11 +64,36 @@ class PrefetchedLoader:
                 yield gpu
 
 
-def install(depth):
-    if depth <= 0:
+def reserve_allocator_cache():
+    """Explicit user-requested reusable allocation reserve, not compute utilization."""
+    target_mib = int(os.environ.get('D9_ALLOCATOR_RESERVE_MIB', '0'))
+    if target_mib <= 0:
         return
+    held = []
+    target = target_mib * 2**20
+    while torch.cuda.memory_reserved() < target:
+        free, _ = torch.cuda.mem_get_info()
+        size = min(256*2**20, target-torch.cuda.memory_reserved())
+        if free < size + 1536*2**20:
+            break
+        held.append(torch.empty(size, dtype=torch.uint8, device='cuda'))
+    del held
+    print(json.dumps(dict(kind='allocator_cache_reservation',
+          target_mib=target_mib, reserved_mib=torch.cuda.memory_reserved()/2**20,
+          allocated_mib=torch.cuda.memory_allocated()/2**20,
+          note='reusable allocator cache; not additional computation')), flush=True)
+
+
+def install(depth):
     from scripts.emotic import run_d9_relation_training as training
-    def loader(*args, **kwargs):
-        return PrefetchedLoader(DataLoader(*args, **kwargs), depth)
-    training.DataLoader = loader
+    if depth > 0:
+        def loader(*args, **kwargs):
+            return PrefetchedLoader(DataLoader(*args, **kwargs), depth)
+        training.DataLoader = loader
+    original = training.train_epoch
+    def train_epoch(*args, **kwargs):
+        result = original(*args, **kwargs)
+        reserve_allocator_cache()
+        return result
+    training.train_epoch = train_epoch
     print('GPU input lookahead batches:', depth, flush=True)

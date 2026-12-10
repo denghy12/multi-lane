@@ -1,3 +1,7 @@
+## 2026-12-10 显存预留要求与加速核验
+
+用户要求即便计算用不满也占用显存，但不影响实验速度。实测提前加载20个真实batch虽逐值复现权重、Adam状态和损失，8步计时10.36→11.28秒，未见提速，因此正式保留原DataLoader（depth=0）。按用户要求在每轮完成后预留PyTorch可复用allocator缓存，单折卡目标21900MiB/进程、双折卡10600MiB/进程（加CUDA上下文预计90%上下），每次按256MiB分块并保留1536MiB可用余量，不做额外数学运算；如外部显存减少则停止补充。准确区分allocated/reserved和计算利用率，缓存预留不作为算力利用的证据。开头暖机、任务/进程切换、CPU门控阶段不保证占用维持。十折全任务2400轮采样模拟已验证无同batch重复、各任务每折非空；新显存预留数值一致性与完整smoke待验证。
+
 ## 2026-12-10 十折八任务并行实验准备
 
 用户授权新增十折完整八任务并尽快完成，可使用多张GPU，训练期目标显存>=80%。新分支exp/d9-tenfold-eight；新入口scripts/emotic/d9_tenfold_run.py，方法包装d9_tenfold_eight.py，实际输入预取d9_tenfold_prefetch.py。K10按原图划分，Task0归属固定并扩展到八任务；新训10套三路，自原CLIP ViT-B/16开始，每任务30轮batch64 BF16 seed1、Adam主lr0.0125/adapter0.0004 wd0、cosine，保持等更新预算，10套全八任务139500次更新。每任务B full_one PCA32 hidden16，512维融合，100步AdamW lr0.003 wd0.01；全量部署三路/projection/旧Full头不变。所有原始TRAIN样本按折外来源汇总；Validation后封存，再Test，固定/本图/条件TRAIN均值/20次换图完整报告。

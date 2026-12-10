@@ -67,25 +67,21 @@ def main():
     indices,_,total=first_train.checked_partition(prior/'folds.json','formal',0,source)
     cfg=first_train.configuration(inputs,'formal',0,prior/'folds.json',total,2)
     cfg['equal_updates']['tasks']['0']['examples']=len(indices)
-    # Truncate after eight batches without modifying the DataLoader RNG/batching.
-    class EightBatches:
-        def __init__(self,loader):self.loader=loader
-        def __len__(self):return 8
-        def __iter__(self):
-            import itertools
-            yield from itertools.islice(self.loader,8)
     # use a real 512-person cohort so train_epoch's seen-count assertion still applies.
     indices=indices[:512]
     cfg.pop('equal_updates')
     results=[]
-    for depth in (0,20):
+    original_epoch = training.train_epoch
+    for depth, reserve in ((0,0),(0,21900)):
         training.DataLoader=DataLoader
+        training.train_epoch=original_epoch
+        os.environ['D9_ALLOCATOR_RESERVE_MIB']=str(reserve)
         install(depth)
         set_seed(1,True)
         model=training.make_model(cfg);model.activate_task(0)
         primary,adapters,opt,sched=training.optimizer_for_task(model,cfg,0)
         row=training.train_epoch(model,source,indices,0,1,cfg,primary,adapters,opt,{})
-        results.append(dict(depth=depth,weights=digest(training.snapshot(model)),optimizer=digest(opt.state_dict()),
+        results.append(dict(depth=depth,reserve=reserve,weights=digest(training.snapshot(model)),optimizer=digest(opt.state_dict()),
                             losses=row['mean_batch_losses'],seconds=row['seconds'],updates=row['updates']))
         del model,primary,adapters,opt,sched
         gc.collect();torch.cuda.empty_cache()

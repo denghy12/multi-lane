@@ -60,10 +60,12 @@ def parallel(action, mode, gpus, cpu=False):
                 env = dict(os.environ, CUDA_VISIBLE_DEVICES='' if cpu else str(gpu),
                            CUBLAS_WORKSPACE_CONFIG=':4096:8', PYTHONHASHSEED='1',
                            OMP_NUM_THREADS='2', MKL_NUM_THREADS='2', OPENBLAS_NUM_THREADS='1')
-                # 6 real FP32 224px views per batch: about 220 MiB of useful inputs.
-                # Two folds share ~20 GiB; a single fold uses a longer lookahead.
-                depth = 2 if mode == 'smoke' else (20 if assigned > 1 else 64)
+                # Keep the original loader for maximum recipe parity and avoid
+                # long initial lookahead; satisfy memory requests transparently
+                # through reusable allocator reservation after each warm epoch.
+                depth = 0
                 env['D9_GPU_PREFETCH_BATCHES'] = str(depth)
+                env['D9_ALLOCATOR_RESERVE_MIB'] = str(0 if mode=='smoke' else (10600 if assigned>1 else 21900))
                 name = f'{mode}_{action}_{job}_gpu{gpu}'
                 handle = (LOGS / (name + '.log')).open('a')
                 args = {'task' if cpu else 'fold': job}
