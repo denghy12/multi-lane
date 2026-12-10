@@ -110,7 +110,7 @@ def predict_task(stage, gate, means, q, grouped):
 
 
 @torch.inference_mode()
-def predict_split(split, candidates, max_images=None, *, task_gains=None):
+def predict_split(split, candidates, max_images=None, *, task_gains=None, gate_source=B_ROOT, gate_reader=load_gate):
     """Predict all requested routes from one read of the frozen split's complete CLS roster."""
     if split not in ('val', 'test') or not candidates or (max_images is not None and max_images < 1):
         raise ValueError('Invalid split, empty candidate grid or invalid image limit')
@@ -123,15 +123,19 @@ def predict_split(split, candidates, max_images=None, *, task_gains=None):
 
     reference, summary = read_reference(split)
     seals = summary['config']['source_seals']
-    b_seal = B_ROOT/'eight'/'validation_seal.json'
-    require_digest(b_seal, seals['b_gate'])
+    b_seal = gate_source/'eight'/'validation_seal.json'
+    if gate_source == B_ROOT:
+        require_digest(b_seal, seals['b_gate'])
+    gate_record = read(b_seal)
+    if gate_record['source_sha256'] != seals['cls']:
+        raise ValueError('Gate and teacher archives use different deployment features')
     cls_seal = LEGACY/'validation_seal.json'
     require_digest(cls_seal, seals['cls'])
     if split == 'val':
         signed = read(cls_seal)['files']
         for name in ('val.npz', 'val.json'):
             require_digest(LEGACY/name, signed[name])
-    sig = read(b_seal)['inputs']
+    sig = gate_record['inputs']
     last = legacy.capture.LAST_TASK
     block, scored = legacy.read_capture(LEGACY, split, last, False,
                                         seals['cls'] if split == 'test' else None)
@@ -153,7 +157,7 @@ def predict_split(split, candidates, max_images=None, *, task_gains=None):
     audit, heads = [], []
     for task in range(last + 1):
         cols = list(task_indices(task))
-        gate, means, fit_sha = load_gate(task, legacy.head_rows(state, task), sig)
+        gate, means, fit_sha = gate_reader(task, legacy.head_rows(state, task), sig)
         grouped = defaultdict(list)
         for name, (family, step) in candidates.items():
             gain = tuple(task_gains[name][task]) if name in task_gains else None
@@ -162,7 +166,7 @@ def predict_split(split, candidates, max_images=None, *, task_gains=None):
         q = reference['teacher_prob'][keep][:, cols]
         head, checks = predict_task(stage, gate, means, q, grouped)
         for key, (family, step) in candidates.items():
-            if key in task_gains or family != 'hard' or step not in (0., .001):
+            if gate_source != B_ROOT or key in task_gains or family != 'hard' or step not in (0., .001):
                 continue
             archive_key = ('mean_on' if key.endswith('_mean') else 'correct_then_route') if step else (
                 'mean_off' if key.endswith('_mean') else 'b_off')
