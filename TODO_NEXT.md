@@ -1,3 +1,7 @@
+## 2026-12-10 GPU0/GPU1尾段分工准备
+
+用户授权将一部分任务分摊GPU1，希望两卡显存90%以上。检查时三折已完成，七折fold0–3/5完成，fold4即将完成，fold6刚开始；GPU0约18463MiB、GPU1空闲。当前剩余训练不足以让两张卡同时以有效训练占满90%。新增独立尾段驱动scripts/emotic/d9_fold_eight_dual_gpu.py：只将未完成折从原epoch断点移至GPU1，GPU0立即提取已完成各折的CLS，最多4个提取进程按实际显存准入，留1024MiB全局余量。不分配占位显存，不改变batch/学习率/模型/特征提取batch64，也不改原wrapper以保持已拟合Task0身份校验。GPU任务完毕后自动沿用原8任务融合拟合、先两组Val再两组Test。准备同步、核验计划后仅重启本实验进程组。
+
 ## 2026-12-09 三折/七折八任务正式实验已启动
 
 完整smoke已通过：十套模型Task1–7续训、70份CLS提取、16个门控、两组各8阶段Validation/Test成功；正式采样2100轮114300步全通过，原图跨任务归属锁定。正式Task0门控复现三折/七折，最大参数差1.42e-13/4.28e-13。正式代码5e8b99c65ae8db08b46939d6c6ec200dd491d38f，分支exp/d9-fold-count-eight，两端一致。北京时间12月9日23:41启动tmux d9_fold_3_7_eight_20261209，入口bash scripts/emotic/run_d9_fold_count_eight.sh formal，GPU0最多3并行。当前k3/fold0、k7/fold0、k3/fold1均完成Task1首轮69更新，耗时62.52/63.30/66.88秒，GPU占用18341MiB/24564MiB、利用率100%。保留完整断点自动续训；复用Task0，其余Task1–7每任务30轮，全部完成后自动提CLS、拟合各任务B门控、先Val封存再Test，报告固定/本图/TRAIN条件均值/20次换图。结果output/d9_fold_count_eight/seed1/k{3,7}/formal/eight；日志logs/d9_fold_count_eight/seed1/formal_pipeline.log，队列状态output/d9_fold_count_eight/seed1/queue/formal/run_status.json。预计启动后11–15小时，即北京时间12月10日约11:00–15:00；此估计依赖GPU0保持当前资源和I/O速度，尚未完成正式效果评估。按用户要求确认启动后结束会话，不等待整轮完成。
