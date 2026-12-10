@@ -1,3 +1,19 @@
+## 2026-12-10 四/六/八折八任务准备与十折checkpoint清理
+
+用户明确授权删除十折checkpoint并新增K6/K8/K4完整实验，8卡并行与显存缓存预留。远程十折已complete后精确删除output/d9_tenfold_eight/seed1下branches内compact_checkpoints和epoch_recovery共220个pth/pt，6.07765GiB；其余959个结果/CLS/融合权重/配置/历史文件SHA一致，日志保留。清理记录checkpoint_cleanup_20261210.json；本地没有对应三路checkpoint。清理后十折不能直接从已有三路断点续训或重新提CLS，存盘指标与已提CLS仍可复算；不触碰共同全TRAIN部署权重或其他K。
+
+新分支exp/d9-fold468-eight，新增d9_fold468_eight.py（方法包装）、d9_fold468_run.py（调度）、d9_fold468_verify.py（数据/步数检查）。K4/6/8共18套从原CLIP ViT-B/16开始，各8任务30轮batch64 BF16 seed1；Adam主lr.0125/adapter.0004 wd0 cosine，等更新预算总251100次，原BCE/adapter ASL保持。B full_one门控PCA32 hidden16，512维融合、100步AdamW lr.003 wd.01，冻结projection/旧Full头/全TRAIN部署三路。每K先按原图切Task0并固定归属扩到八任务，第二阶段汇总全TRAIN折外CLS。所有K先Val并封存，再Test，报告固定/本图/条件TRAIN均值/20次换图。
+
+输出output/d9_fold468_eight/seed1/{task0/kK,kK,queue}/{smoke,formal}；日志logs/d9_fold468_eight/seed1。数据../multi-lane-main/datasets/EMOTIC；预训练../CODE_DDP/pretrained/clip/ViT-B-16.pt，共同源../multi-lane-main-d9-cls-gate-eight/output/d9_cls_gate_eight/seed1。入口 /opt/conda/envs/ddp/bin/python -u -m scripts.emotic.d9_fold468_run smoke|formal --gpus 0,1,2,3,4,5,6,7。8卡均空闲，计划GPU0/1各3折、其余各2折；原DataLoader不加预取，3并发卡每进程6800MiB、2并发卡10600MiB可复用allocator缓存，留1536MiB余量。显存预留不等同计算利用率，无额外占位计算，任务切换/CPU拟合期间可释放。先预检与完整smoke通过，再正式启动；预计耗时待实际首轮核对。上一轮训练数值不变检查已通过，缓存辅助代码不改。
+
+## 2026-12-10 十折八任务完成与结果分析
+
+K10于北京时间15:05:54完成，12:02:32启动，耗时3小时3分22秒；10套三路2400轮139500更新，无跳步/FP32重试，80份CLS、8门控和先Val封存后Test完整，GPU已释放。与同版本B起点比较，固定/三/五/七/十最终Test为32.9942/33.3323/33.1769/33.4259/33.1932，最终Val为43.3302/43.6193/43.6268/43.6619/43.5493；十折Test八阶段均值40.3070，低于七折40.5064。十折对七折最终Test -0.2327，400次原图配对95%区间[-0.3703,-0.0985]；对五折+0.0163且区间跨零。
+
+十折本图/TRAIN条件均值/20次换图Test=33.1932/33.1768/33.1961。本图减均值+0.0164[-0.0641,+0.0868]、减换图-0.0029[-0.0651,+0.0605]，未证明本图排序增益。但本图BCE比换图好0.001062，不能说完全没学到图相关线索；均值BCE0.512678又优于本图0.518101。七折改均值33.3948仍高于十折均值33.1768，折数差异大部分并非逐图自适应收益。十折8任务门控初始OOF TRAIN BCE均低于七折，7/8拟合后更低，但较低BCE未带来较高mAP；不能归咎于未训完或据此认定projection/旧头/PCA出错。
+
+建议暂停增加折数，保留七折及条件均值参照；后续需要独立分折/种子或针对门控线索与学习目标的单因素对照。单种子、多轮Test探索，不能断言七折普遍最优。本次只分析，无新增训练。完整结果与日志已回传、SHA和封存验证通过；368组十折预测复算、64组跨K阶段人群/固定分数一致。大体积checkpoint仍在服务器。报告位于实验工作树docs/d9_tenfold_eight_results_20261210.md，机器可读output/d9_tenfold_eight/seed1/tenfold_results_analysis.json。此条取代之前“正式未完成”的当前状态；文档暂未提交。
+
 ## 2026-12-10 12:04 十折八任务正式训练已启动并核验显存
 
 正式会话d9_tenfold_formal_20261210于北京时间12:02:32启动，运行代码cb2ba162827431f0451a3871781b20d997449f22，两端启动时HEAD/upstream一致。服务器独立工作树../multi-lane-main-d9-tenfold-eight；GPU0/1各2折，GPU2–7各1折，共10套同时训练。12:04实测每卡22353–22485MiB/24564MiB，即91.00%–91.54%。其中包括用户明确要求的PyTorch可复用allocator缓存预留，不等同计算利用率，未加占位计算；任务切换/提特征/CPU融合拟合期间可能释放。10折均已完成Task0第一轮84次更新，skipped=0，fp32_retries=0，首轮59.14–70.55秒。每轮检查后保留allocator缓存，用户不需手动执行。
