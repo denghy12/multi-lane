@@ -110,7 +110,8 @@ def predict_task(stage, gate, means, q, grouped):
 
 
 @torch.inference_mode()
-def predict_split(split, candidates, max_images=None, *, task_gains=None, gate_source=B_ROOT, gate_reader=load_gate):
+def predict_split(split, candidates, max_images=None, *, task_gains=None, gate_source=B_ROOT, gate_reader=load_gate,
+                  teacher_provider=None):
     """Predict all requested routes from one read of the frozen split's complete CLS roster."""
     if split not in ('val', 'test') or not candidates or (max_images is not None and max_images < 1):
         raise ValueError('Invalid split, empty candidate grid or invalid image limit')
@@ -164,9 +165,21 @@ def predict_split(split, candidates, max_images=None, *, task_gains=None, gate_s
             grouped[family, float(step), gain].append(name)
         stage.cls = block.cls[keep, task]
         q = reference['teacher_prob'][keep][:, cols]
-        head, checks = predict_task(stage, gate, means, q, grouped)
+        if teacher_provider is None:
+            head, checks = predict_task(stage, gate, means, q, grouped)
+        else:
+            head, checks = {}, {'candidate_stats': {}}
+            for spec, names in grouped.items():
+                for name in names:
+                    teacher = teacher_provider(name, task, ids, stage.roster_reliable)
+                    if teacher.shape != q.shape or not np.isfinite(teacher).all() or ((teacher < 0) | (teacher > 1)).any():
+                        raise ValueError(f'Invalid {name} teacher probabilities for task {task}')
+                    output, detail = predict_task(stage, gate, means, teacher, {spec: [name]})
+                    head.update(output)
+                    head['q_' + name] = teacher
+                    checks['candidate_stats'].update(detail['candidate_stats'])
         for key, (family, step) in candidates.items():
-            if gate_source != B_ROOT or key in task_gains or family != 'hard' or step not in (0., .001):
+            if teacher_provider is not None or gate_source != B_ROOT or key in task_gains or family != 'hard' or step not in (0., .001):
                 continue
             archive_key = ('mean_on' if key.endswith('_mean') else 'correct_then_route') if step else (
                 'mean_off' if key.endswith('_mean') else 'b_off')
