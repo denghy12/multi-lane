@@ -1,3 +1,13 @@
+## 2026-12-10 21:32 四/六/八折正式8卡并行已核验
+
+正式tmux d9_fold468_formal_20261210于北京时间21:30:28启动；运行代码40efa7d8eb2e728b453378c168e05c3abd8f5f27，启动时两端HEAD/upstream一致，服务器独立worktree multi-lane-main-d9-fold468-eight。GPU0/1各3折、GPU2–7各2折，共18套同时训练。各折已完成Task0 epoch1、84更新，无skipped/FP32重试；首轮75.41–82.33秒。每卡显存22120–22353MiB/24564MiB=90.05%–91.00%，包含用户要求的可复用allocator缓存预留，不等同计算利用率，无额外占位计算；阶段切换和CPU拟合时可能释放。
+
+K4/6/8完整smoke于21:29:45完成，用时251秒：18套×8任务、144份任务级CLS、24个门控以及三组Val先封存后Test均通过。正式4320轮/251100更新的采样模拟通过，方法包装与十折仅改变K/输出位置，训练/投影/门控公式和输入读取不变。入口python -u -m scripts.emotic.d9_fold468_run formal --gpus 0,1,2,3,4,5,6,7，自动完成剩余任务、特征、拟合、三组Val封存和Test；用户无需手动命令。
+
+基于首轮实测估计整轮约4–5小时，预计北京时间2026-12-11 01:30–02:30完成，取决于显卡/CPU/I/O资源稳定。结果output/d9_fold468_eight/seed1/k{4,6,8}/formal/eight，状态queue/formal/run_status.json，主日志logs/d9_fold468_eight/seed1/formal_pipeline.log，显存队列记录queue/formal/gpu_usage.jsonl；formal_start_verified.json记录启动核验。尚无正式新效果结果，不按smoke分数选K。
+
+用户授权的十折三路checkpoint清理完成：220个compact/epoch恢复文件，共6.07765GiB；959个其余产物SHA校验未变，保留CLS/融合权重/预测/指标/日志；清理证明output/d9_tenfold_eight/seed1/checkpoint_cleanup_20261210.json已同步本地。本地主项目与实验工作树三个上下文文档均已更新。预检、smoke和启动记录归档；停止等待整轮完成，不创建自动提醒。下次用户要求分析时先检查完整状态并回传正式结果。
+
 # 四折、六折、八折完整对照
 
 ## 2026-12-10 四/六/八折八任务准备与十折checkpoint清理
