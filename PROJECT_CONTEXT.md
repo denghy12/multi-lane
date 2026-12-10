@@ -1,3 +1,11 @@
+## 2026-12-10 12:04 十折八任务正式训练已启动并核验显存
+
+正式会话d9_tenfold_formal_20261210于北京时间12:02:32启动，运行代码cb2ba162827431f0451a3871781b20d997449f22，两端启动时HEAD/upstream一致。服务器独立工作树../multi-lane-main-d9-tenfold-eight；GPU0/1各2折，GPU2–7各1折，共10套同时训练。12:04实测每卡22353–22485MiB/24564MiB，即91.00%–91.54%。其中包括用户明确要求的PyTorch可复用allocator缓存预留，不等同计算利用率，未加占位计算；任务切换/提特征/CPU融合拟合期间可能释放。10折均已完成Task0第一轮84次更新，skipped=0，fp32_retries=0，首轮59.14–70.55秒。每轮检查后保留allocator缓存，用户不需手动执行。
+
+预检：正式K10全任务2400轮采样无同batch重复；10项单测通过；真实10折完整八任务smoke（80个分支任务、80次CLS、8个门控、先Val后Test）203秒通过。两轮各8个batch64的原读取/预留对照：最终权重、Adam状态和两轮损失逐值一致，总训练循环18.175秒/18.239秒（短测差0.35%，不承诺长期绝对零开销）。之前20-batch预取无提速，正式depth=0，原采样/增强/batch/优化器不变。
+
+预计正式启动后约4–5小时，即北京时间12月10日16:00–17:00完成，依赖当前8卡资源与I/O稳定，不是完成承诺。自动执行Task0→Task1–7→折外CLS→每任务B门控→Validation封存→Test；最终输出output/d9_tenfold_eight/seed1/k10/formal/eight/。状态output/d9_tenfold_eight/seed1/queue/formal/run_status.json，主日志logs/d9_tenfold_eight/seed1/formal_pipeline.log，显存采样queue/formal/gpu_usage.jsonl。预检preflight.json与启动证据formal_start_verified.json回传本地。正式效果未完成，不宣称十折优于七折。下次用户要求分析时先检查完整状态，再同步正式结果复算。当前结束前只确认启动，无持续监控或定时提醒承诺。
+
 ## 2026-12-10 显存预留要求与加速核验
 
 用户要求即便计算用不满也占用显存，但不影响实验速度。实测提前加载20个真实batch虽逐值复现权重、Adam状态和损失，8步计时10.36→11.28秒，未见提速，因此正式保留原DataLoader（depth=0）。按用户要求在每轮完成后预留PyTorch可复用allocator缓存，单折卡目标21900MiB/进程、双折卡10600MiB/进程（加CUDA上下文预计90%上下），每次按256MiB分块并保留1536MiB可用余量，不做额外数学运算；如外部显存减少则停止补充。准确区分allocated/reserved和计算利用率，缓存预留不作为算力利用的证据。开头暖机、任务/进程切换、CPU门控阶段不保证占用维持。十折全任务2400轮采样模拟已验证无同batch重复、各任务每折非空；新显存预留数值一致性与完整smoke待验证。
