@@ -61,7 +61,8 @@ def main():
                         list(sampler)
                         assert sampler.audit['duplicate_within_batches']==0,(t,n,epoch)
         audit[mode]=dict(train_people_by_task_fold=counts,origins=len(assignment))
-    # Eight real batch64 updates, including both loss paths and Adam state.
+    # Two epochs of eight real batch64 updates. The second epoch actually runs
+    # with the first epoch's reservation in place, checking steady-state parity.
     inputs=input_paths();source=build_joint_source(inputs,'train')
     _,prior=experiment.paths(10,'formal')
     indices,_,total=first_train.checked_partition(prior/'folds.json','formal',0,source)
@@ -80,9 +81,13 @@ def main():
         set_seed(1,True)
         model=training.make_model(cfg);model.activate_task(0)
         primary,adapters,opt,sched=training.optimizer_for_task(model,cfg,0)
-        row=training.train_epoch(model,source,indices,0,1,cfg,primary,adapters,opt,{})
+        rows=[]
+        for epoch in (1,2):
+            rows.append(training.train_epoch(model,source,indices,0,epoch,cfg,primary,adapters,opt,{}))
+            sched.step()
         results.append(dict(depth=depth,reserve=reserve,weights=digest(training.snapshot(model)),optimizer=digest(opt.state_dict()),
-                            losses=row['mean_batch_losses'],seconds=row['seconds'],updates=row['updates']))
+                            losses=[r['mean_batch_losses'] for r in rows],seconds=[r['seconds'] for r in rows],
+                            updates=sum(r['updates'] for r in rows)))
         del model,primary,adapters,opt,sched
         gc.collect();torch.cuda.empty_cache()
     for key in ('weights','optimizer','losses','updates'):
