@@ -1,3 +1,7 @@
+## 2026-12-10 双GPU尾段分工已生效
+
+九套三路已完成（全部三折、七折fold0–5）。已只中断本实验原进程组159199，将七折fold6从Task1 epoch2完整断点迁到GPU1；已核验GPU1完成epoch3、69更新、skipped=0、FP32 retries=0。GPU0同时最多4进程提取已完成模型的CLS，先行推进后处理；两卡环境变量CUDA_VISIBLE_DEVICES分别核验为0/1。新增尾段调度cdf635b1b3f053dc38d0731834965eb1b152c2b9，tmux d9_fold_eight_dual_20261210，日志logs/d9_fold_count_eight/seed1/formal_dual_gpu.log，状态queue/formal/queue_dual_gpu.json；后续保持原两组8任务融合/先Val封存再Test自动流程。原wrapper及数值配置未改，Task0拟合身份有效。当前GPU0采样显存8763MiB、算力利用率100%，GPU1显存6123MiB；用户要求的两卡显存90%未实现，因为仅余一套约6GiB训练，剩余任务的有效工作不足，未通过占位分配或重复任务填充显存。训练、CLS缓存、数据、旧产物均保留。新GPU查询失败会延期准入，已有子任务继续；计划/迁移记录在output/d9_fold_count_eight/seed1/dual_gpu_*.json。
+
 ## 2026-12-10 GPU0/GPU1尾段分工准备
 
 用户授权将一部分任务分摊GPU1，希望两卡显存90%以上。检查时三折已完成，七折fold0–3/5完成，fold4即将完成，fold6刚开始；GPU0约18463MiB、GPU1空闲。当前剩余训练不足以让两张卡同时以有效训练占满90%。新增独立尾段驱动scripts/emotic/d9_fold_eight_dual_gpu.py：只将未完成折从原epoch断点移至GPU1，GPU0立即提取已完成各折的CLS，最多4个提取进程按实际显存准入，留1024MiB全局余量。不分配占位显存，不改变batch/学习率/模型/特征提取batch64，也不改原wrapper以保持已拟合Task0身份校验。GPU任务完毕后自动沿用原8任务融合拟合、先两组Val再两组Test。准备同步、核验计划后仅重启本实验进程组。
