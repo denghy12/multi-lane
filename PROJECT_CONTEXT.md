@@ -1,5 +1,7 @@
 ## 2026-12-10 按用户要求迁回GPU0
 
+迁移已验证：GPU0已完成Task7 epoch26，skipped=0；进程CUDA_VISIBLE_DEVICES=0，GPU0显存6177MiB/利用率96%，GPU1显存15MiB且无本实验负载。会话d9_fold_eight_back_gpu0_20261210，日志formal_return_gpu0.log；剩余训练、CLS提取、融合及Val/Test自动继续。
+
 用户要求GPU1上本实验迁回GPU0。已精确停止自身尾段调度进程组184942，七折fold6保存到Task7 epoch25（尚余5轮）；其他九套模型和CLS已完成。调度新增D9_TRAIN_GPU参数，设置为0继续全部后续工作，原数值训练与融合代码不变。原断点与缓存保留；准备Git同步后从GPU0恢复，GPU1不再承载本实验。
 
 ## 2026-12-10 双GPU尾段分工已生效
