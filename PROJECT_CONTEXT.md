@@ -1,3 +1,13 @@
+## 2026-12-10 十折八任务并行实验准备
+
+用户授权新增十折完整八任务并尽快完成，可使用多张GPU，训练期目标显存>=80%。新分支exp/d9-tenfold-eight；新入口scripts/emotic/d9_tenfold_run.py，方法包装d9_tenfold_eight.py，实际输入预取d9_tenfold_prefetch.py。K10按原图划分，Task0归属固定并扩展到八任务；新训10套三路，自原CLIP ViT-B/16开始，每任务30轮batch64 BF16 seed1、Adam主lr0.0125/adapter0.0004 wd0、cosine，保持等更新预算，10套全八任务139500次更新。每任务B full_one PCA32 hidden16，512维融合，100步AdamW lr0.003 wd0.01；全量部署三路/projection/旧Full头不变。所有原始TRAIN样本按折外来源汇总；Validation后封存，再Test，固定/本图/条件TRAIN均值/20次换图完整报告。
+
+服务器8张4090均空闲，计划GPU0/1各两折，GPU2–7各一折并行。新增真实即将消费的增强输入GPU预取，双折卡每进程20个batch、单折卡64个batch，batch大小/采样/增强/更新不变；PyTorch可保留使用过的缓存，收尾和CPU门控拟合不承诺持续80%，不添加占位张量。启动前验证输入与模型结果逐值一致、K10全折全任务采样、真实smoke。输出output/d9_tenfold_eight/seed1/{task0/k10,k10,queue}，日志logs/d9_tenfold_eight/seed1；预训练../CODE_DDP/pretrained/clip/ViT-B-16.pt，数据../multi-lane-main/datasets/EMOTIC；共同源../multi-lane-main-d9-cls-gate-eight/output/d9_cls_gate_eight/seed1。入口 /opt/conda/envs/ddp/bin/python -u -m scripts.emotic.d9_tenfold_run smoke|formal --gpus 0,1,2,3,4,5,6,7。当前仅准备，尚未宣称预检通过或正式启动。
+
+## 2026-12-10 三折/七折八任务完成并与五折归档复核
+
+三折、七折共10套Task1–7续训114300步无跳步/FP32重试，70份CLS提取、16个门控和两组Validation封存、Test均完成。用同B版五折归档比较，固定/三/五/七最终Val为43.3302/43.6193/43.6268/43.6619，Test为32.9942/33.3323/33.1769/33.4259，Test八阶段平均40.1111/40.3420/40.3402/40.5064。七折最终Test相对五折+0.2490，原图配对95%区间[+0.0995,+0.3688]，相对三折+0.0936且跨零；Val八阶段平均五折最高。七折本图/同条件TRAIN均值/换图Test为33.4259/33.3948/33.3845，本图减均值区间跨零。三组每个K单种子，逐图额外收益仍待复验，保留七折作为本次Test最佳结果及同条件均值对照。三组1104组预测独立复算通过，完整输出已回传。详见实验工作树docs/d9_fold_count_eight_results_20261210.md。
+
 ## 2026-12-10 按用户要求迁回GPU0
 
 迁移已验证：GPU0已完成Task7 epoch26，skipped=0；进程CUDA_VISIBLE_DEVICES=0，GPU0显存6177MiB/利用率96%，GPU1显存15MiB且无本实验负载。会话d9_fold_eight_back_gpu0_20261210，日志formal_return_gpu0.log；剩余训练、CLS提取、融合及Val/Test自动继续。
