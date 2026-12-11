@@ -89,17 +89,25 @@ def tap_head_input(view, lane_count, recorded):
     return capture_input
 
 
-def capture_batch(model, inputs, all_seen, lane_count, check_parity):
+def capture_batch(model, inputs, all_seen, lane_count, check_parity, branches_only=False):
     recorded = {}
     with torch.autocast('cuda'):
-        if check_parity:
+        if check_parity and not branches_only:
             reference = stack_branches(model(inputs, all_seen=all_seen))
         with ExitStack() as hooks:
             for view in VIEWS:
                 head = model.branches[view].head
                 handle = head.register_forward_pre_hook(tap_head_input(view, lane_count, recorded))
                 hooks.callback(handle.remove)
-            original = stack_branches(model(inputs, all_seen=all_seen, sample_branch_only=True))
+            original = stack_branches(model(inputs, all_seen=all_seen, sample_branch_only=True, independent_branches=branches_only))
+        if check_parity and branches_only:
+            reread = {}
+            for view in VIEWS:
+                raw = model.branches[view].head(recorded[view])
+                tasks = range(lane_count) if all_seen else (model.current_task_id,)
+                reread[view] = torch.cat([raw[:, lane, list(task_indices(t))]
+                                          for lane, t in enumerate(tasks)], dim=1)
+            reference = stack_branches({'branches': reread})
         if check_parity:
             torch.testing.assert_close(original, reference, rtol=0, atol=0)
     if set(recorded) != set(VIEWS):
@@ -107,7 +115,7 @@ def capture_batch(model, inputs, all_seen, lane_count, check_parity):
     return torch.stack([recorded[view] for view in VIEWS], dim=2).cpu(), original.cpu()
 
 
-def capture_features(model, data, split, task):
+def capture_features(model, data, split, task, *, branches_only=False):
     loader = DataLoader(data, batch_sampler=pack_images(map(len, data.rows), BATCH), num_workers=2,
                         prefetch_factor=1, collate_fn=keep_images, worker_init_fn=single_thread_worker)
     all_seen = split != 'train'
@@ -121,7 +129,7 @@ def capture_features(model, data, split, task):
             rows = slice(start, start + BATCH)
             pixels = dict(full=full[owners[rows]].cuda(), person=person[rows].cuda(), face=face[rows].cuda())
             inputs = model_inputs(pixels, masks[rows].cuda())
-            cls, logits = capture_batch(model, inputs, all_seen, lane_count, not names and start == 0)
+            cls, logits = capture_batch(model, inputs, all_seen, lane_count, not names and start == 0, branches_only)
             tokens.append(cls if all_seen else cls[:, 0])
             scores.append(logits)
         names.extend(ids)

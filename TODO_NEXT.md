@@ -1,3 +1,7 @@
+## 2026-12-11 第一阶段引入硬伪标签修正
+
+执行两任务 smoke 和全量 8 阶段，先封存 Validation 再 Test，配对历史 raw_gate 33.7005 和 corrected_gate 33.6717。
+
 ## 2026-12-11 Task CLS 图文修正对照
 
 验证 smoke 和原始门控重放，先封存 Validation，再执行 Test，按原图配对比较新的图像特征来源。

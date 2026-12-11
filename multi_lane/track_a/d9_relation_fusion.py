@@ -290,6 +290,9 @@ class D9RelationFusion(nn.Module):
         if sample_gate_only and sample_branch_only:
             raise ValueError('Choose either the branch or the gate training forward')
         sample = sample_mode and not sample_branch_only
+        teacher = inputs.get('stage1_teacher')
+        if teacher is not None and (not self.training or not independent_branches or all_seen):
+            raise ValueError('Native text correction is a current-task branch training operation')
         late_features = {}
         protected_readouts = multi or direction or sample
         need_summary = multi or (sample and 'task_summary' in self.extra_readouts)
@@ -324,7 +327,7 @@ class D9RelationFusion(nn.Module):
                     task10_probe[view] = {}
                     summary_args['task10_probe'] = task10_probe[view]
                 if view == 'full':
-                    if multi or sample:
+                    if multi or sample or teacher is not None:
                         features = branch.encode_lanes(inputs['full'], all_seen, **summary_args)
                         lane_logits[view] = branch.head(features)
                     else:
@@ -340,6 +343,11 @@ class D9RelationFusion(nn.Module):
                                                    **({'global_full_relations': global_relations[view]} if global_relations is not None else {}),
                                                    **summary_args)
                     lane_logits[view] = branch.head(features)
+                if teacher is not None:
+                    from .d9_stage1_refinement import corrected_branch_logits
+                    lane_logits[view] = corrected_branch_logits(
+                        branch.head, features, lane_logits[view], sum(self.task_sizes[:current]),
+                        teacher, reliable if view == 'face' else None)
                 if sample:
                     late_features[view] = features.detach()
 

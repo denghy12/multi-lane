@@ -305,7 +305,7 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
     seed = config['seed'] + task * 10_000 + epoch
     generator = torch.Generator().manual_seed(seed)
     set_seed(seed, tf32=True)
-    data = LabelView(source, indices, classes)
+    data = LabelView(source, indices, classes, include_sample_id=bool(config.get('stage1_text')))
     kwargs = {'prefetch_factor': 1} if config['workers'] else {}
     sampler = None
     if 'equal_updates' in config:
@@ -339,6 +339,9 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
         held_updates = HeldGateUpdates(model, fill_inputs[0], fill_inputs[1], task, epoch,
                                        len(loader), config, fill_inputs[2])
     for batch_index, batch in enumerate(loader):
+        if config.get('stage1_text'):
+            from scripts.emotic.d9_stage1_teacher import attach_teacher
+            batch = attach_teacher(batch, task)
         if held_updates is not None:
             held_updates.step(batch_index)
         due = not direction_mode or gate_update_due(
@@ -464,6 +467,13 @@ def train(args):
         for key in ('gate_schedule', 'gate_updates', 'gate_lr_clock', 'gate_lr', 'fusion_preprocessing',
                     'fusion_asl', 'fusion_init', 'fusion_input'):
             config.pop(key, None)
+    if getattr(args, 'stage1_text', False):
+        if args.mode != 'sample_full' or not branches_only:
+            raise ValueError('Stage-one text run requires full TRAIN and branch-only training')
+        from multi_lane.track_a.openai_clip_loader import sha256_file
+        from scripts.emotic.d9_k7_consistent_fit import TEXT
+        config['stage1_text'] = dict(family='hard_equal', step=.001, threshold=.30,
+                                     teacher_seal=sha256_file(TEXT/'validation_seal.json'))
     if args.stop_after_task is not None and not 0 <= args.stop_after_task < config['tasks']:
         raise ValueError('stop-after-task exceeds configured task range')
     if (root/'config.json').exists() and read(root/'config.json') != config:
@@ -609,6 +619,7 @@ def train(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', required=True, choices=('fixed', 'static', 'person', 'multi', 'direction', *SAMPLE_MODES))
+    parser.add_argument('--stage1-text', action='store_true', help='Refine each native CLS during full-TRAIN branch fitting')
     parser.add_argument('--protect-branches', action='store_true',
                         help='Block fusion gradients into the three branches (automatic in multi mode).')
     parser.add_argument('--branches-only', action='store_true',
