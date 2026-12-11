@@ -90,16 +90,19 @@ def prepare_pair(stage,gate,heads,q,family='hard_equal',step=.001):
     return raw,replace(updated,aligned=torch.from_numpy(refined))
 
 
-def train(task, smoke=False, family='hard_equal', *, step=.001, root=None):
+def train(task, smoke=False, family='hard_equal', *, step=.001, root=None,
+          teacher_loader=train_teacher, teacher_record=None):
     if root is None:
         root = output_root(family)
+    teacher_digest = sha256_file(teacher_record or TEXT/'validation_seal.json')
     out = root/('smoke' if smoke else 'formal')/'fit'
     out.mkdir(parents=True,exist_ok=True)
     pt = out/f'task{task}.pt'
     if pt.with_suffix('.json').is_file():
         detail=read(pt.with_suffix('.json'))
         if (detail.get('family','hard_equal') != family or detail.get('step', .001) != step
-                or detail['task'] != task or detail['smoke'] != smoke):
+                or detail['task'] != task or detail['smoke'] != smoke
+                or detail['teacher_seal'] != teacher_digest):
             raise ValueError('Cached fit configuration mismatch')
         require_digest(pt,detail['sha256'])
         require_digest(pt.with_suffix('.npz'),detail['audit_sha256'])
@@ -122,7 +125,7 @@ def train(task, smoke=False, family='hard_equal', *, step=.001, root=None):
     cohort = manifest['tasks'][str(task)]
     images, people = cohort['all_image_ids'],cohort['all_score_ids']
     oi,pi = {k:i for i,k in enumerate(images)},{k:i for i,k in enumerate(people)}
-    inds,face_table,all_q,slot = train_teacher(task)
+    inds,face_table,all_q,slot = teacher_loader(task)
     n,m,c = len(images),len(people),len(task_indices(task))
     def empty():
         return Prepared(torch.empty((m,3,512),dtype=torch.float64),torch.empty(m,dtype=torch.bool),
@@ -202,5 +205,5 @@ def train(task, smoke=False, family='hard_equal', *, step=.001, root=None):
     write_json(pt.with_suffix('.json'),dict(task=task,family=family,step=step,smoke=smoke,sha256=sha256_file(pt),audit_sha256=sha256_file(audit),
                images=n,scored=m,roster=len(audit_ids),teacher_slots={str(k):teacher_slots.count(k) for k in (-1,0,1,2)},
                raw_replay=parity,history=history,source_gate_sha=signed[name+'.pt'],
-               teacher_seal=sha256_file(TEXT/'validation_seal.json')))
+               teacher_seal=teacher_digest))
     print('fit',task,n,m,history['final_bce'],'raw replay',parity,flush=True)

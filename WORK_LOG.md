@@ -1,3 +1,7 @@
+## 2026-12-11 CocoER V-I 教师软目标对照
+
+exp/d9-cocoer-vi，计划复现 Full 余弦并核对原图三折，锁定八阶段 Validation 后评估 Test；新增教师、评估入口与运行脚本。
+
 ## 2026-12-11 软目标直接修正用于七折门控训练
 
 exp/d9-soft-direct-consistent 补做软目标直接修正的训练时机消融，复用旧 Full 头、七折和全 TRAIN 模型已有特征。入口 scripts/emotic/run_d9_soft_direct_consistent.sh。
