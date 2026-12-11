@@ -29,12 +29,15 @@ PRIOR = Path('../multi-lane-main-d9-k7-hard-loss/output/d9_k7_hard_loss/seed1/fo
 
 FAMILIES = ('hard_equal','soft','hard')
 DIRECT_SOFT = 'direct_soft'
-DIRECT_SOFT_STEP = .003
+DIRECT_HARD = 'direct_hard'
+STEPS = {DIRECT_SOFT: .003, DIRECT_HARD: .002}
 
 
 def output_root(family):
     if family == DIRECT_SOFT:
         return Path('output/d9_soft_direct_consistent/seed1')
+    if family == DIRECT_HARD:
+        return Path('output/d9_discrete_direct/seed1')
     if family not in FAMILIES:
         raise ValueError(f'Unknown correction: {family}')
     if family == 'hard_equal':

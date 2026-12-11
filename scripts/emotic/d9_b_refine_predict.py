@@ -20,9 +20,9 @@ ORDER_ROOT = Path('../multi-lane-main-d9-b-text-order/output/d9_b_text_order/see
 
 def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable, family, step, class_gain=None):
     """One person-specific BCE step on the feature or affine layer. Unreliable faces receive zero displacement."""
-    if family == 'hard':
+    if family in ('hard', 'direct_hard'):
         return corrected_features(aligned, head_weight, head_bias, teacher_prob, face_reliable,
-                                  inside_lr=step, class_gain=class_gain)
+                                  inside_lr=step, class_gain=class_gain, direct=family == 'direct_hard')
     if family not in ('soft', 'direct_soft', 'hard_equal', 'direct_hard_equal', 'positive_conf'):
         raise ValueError(f'Unsupported correction family {family}')
     x, w, b, q, face, gain = _feature_inputs(

@@ -1,3 +1,7 @@
+## 2026-12-11 七折 DiscreteLoss 直接修正
+
+exp/d9-discrete-direct 用相同七折特征和人群对照 DiscreteLoss 的仿射与直接更新。入口 scripts/emotic/run_d9_discrete_direct.sh。
+
 ## 2026-12-11 软目标直接修正用于七折门控训练
 
 exp/d9-soft-direct-consistent 补做软目标直接修正的训练时机消融，复用旧 Full 头、七折和全 TRAIN 模型已有特征。入口 scripts/emotic/run_d9_soft_direct_consistent.sh。

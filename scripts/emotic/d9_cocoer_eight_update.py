@@ -47,7 +47,7 @@ def shuffled_teacher_indices(image_ids, face_reliable, seed=1):
     return donors
 
 
-def _feature_batch(h, w, b, q, face, inside_lr, gain):
+def _feature_batch(h, w, b, q, face, inside_lr, gain, *, direct=False):
     # Match the float32 dynamic weights of CocoER DiscreteLoss before promotion.
     pos_weight = np.float32(1.) / np.log(np.float32(2.2))
     neg_weight = np.float32(0.0001)
@@ -57,8 +57,11 @@ def _feature_batch(h, w, b, q, face, inside_lr, gain):
     error = (probability - target) * np.where(target, pos_weight, neg_weight) * gain
     # One gradient step on an initially identity linear layer, including bias,
     # changes its output on this person by -lr (||h||² + 1) times dL/dh.
-    norm_sq = np.einsum('nvd,nvd->nv', h, h)
-    correction = (inside_lr * (norm_sq + 1.))[:, :, None] * (error @ w)
+    step = inside_lr
+    if not direct:
+        norm_sq = np.einsum('nvd,nvd->nv', h, h)
+        step = (inside_lr * (norm_sq + 1.))[:, :, None]
+    correction = step * (error @ w)
     correction[~face, 2] = 0.
     return h - correction
 
@@ -87,15 +90,15 @@ def _feature_inputs(aligned, head_weight, head_bias, teacher_prob, face_reliable
 
 
 def corrected_features(aligned, head_weight, head_bias, teacher_prob, face_reliable,
-                       inside_lr=.001, class_gain=None):
-    """Expose the same per-person affine update used by affine_logits, before routing."""
+                       inside_lr=.001, class_gain=None, *, direct=False):
+    """Apply one per-person DiscreteLoss step to the feature or its affine layer."""
     x, w, b, q, face, gain = _feature_inputs(
         aligned, head_weight, head_bias, teacher_prob, face_reliable, inside_lr, class_gain)
     result = np.empty(x.shape, dtype=np.float64)
     for start in range(0, len(x), 256):
         rows = slice(start, start + 256)
         result[rows] = _feature_batch(np.asarray(x[rows], dtype=np.float64), w, b,
-                                      q[rows], face[rows], inside_lr, gain)
+                                      q[rows], face[rows], inside_lr, gain, direct=direct)
     if not np.isfinite(result).all():
         raise ValueError('Nonfinite corrected features')
     return result

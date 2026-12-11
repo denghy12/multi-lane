@@ -56,11 +56,17 @@ class FeatureRefineGradientTest(unittest.TestCase):
     def test_direct_gradients_against_autograd(self):
         w, b = torch.tensor(self.w), torch.tensor(self.b)
         q = torch.tensor(self.q)
-        for family, target in [('direct_soft', q), ('direct_hard_equal', (q.float() > np.float32(.3)).double())]:
+        hard = (q.float() > np.float32(.3)).double()
+        pos_weight = float(np.float32(1) / np.log(np.float32(2.2)))
+        neg_weight = float(np.float32(.0001))
+        discrete_weight = torch.where(hard.bool(), torch.full_like(hard, pos_weight),
+                                      torch.full_like(hard, neg_weight))[:, None]
+        for family, target, weight in [('direct_soft', q, None), ('direct_hard_equal', hard, None),
+                                       ('direct_hard', hard, discrete_weight)]:
             with self.subTest(family=family):
                 x = torch.tensor(self.h, requires_grad=True)
                 loss = torch.nn.functional.binary_cross_entropy_with_logits(
-                    x @ w.T + b, target[:, None].expand(-1, 3, -1), reduction='sum')
+                    x @ w.T + b, target[:, None].expand(-1, 3, -1), weight=weight, reduction='sum')
                 gradient, = torch.autograd.grad(loss, x)
                 gradient[~self.face, 2] = 0.
                 step = .003
@@ -72,6 +78,6 @@ class FeatureRefineGradientTest(unittest.TestCase):
         expected = corrected_features(self.h, self.w, self.b, self.q, self.face, inside_lr=.003)
         actual = refine_features(self.h, self.w, self.b, self.q, self.face, 'hard', .003)
         np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-12)
-        for family in ('hard', 'hard_equal', 'direct_hard_equal', 'soft', 'positive_conf'):
+        for family in ('hard', 'direct_hard', 'hard_equal', 'direct_hard_equal', 'soft', 'positive_conf'):
             unchanged = refine_features(self.h, self.w, self.b, self.q, self.face, family, 0.)
             np.testing.assert_array_equal(unchanged, self.h)
