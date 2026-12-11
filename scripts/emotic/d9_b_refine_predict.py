@@ -19,11 +19,11 @@ ORDER_ROOT = Path('../multi-lane-main-d9-b-text-order/output/d9_b_text_order/see
 
 
 def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable, family, step, class_gain=None):
-    """One person-specific affine BCE step. Unreliable faces receive zero displacement."""
+    """One person-specific BCE step in feature or affine-parameter space. Unreliable faces receive zero displacement."""
     if family == 'hard':
         return corrected_features(aligned, head_weight, head_bias, teacher_prob, face_reliable,
                                   inside_lr=step, class_gain=class_gain)
-    if family not in ('soft', 'positive_conf'):
+    if family not in ('soft', 'direct_soft', 'positive_conf'):
         raise ValueError(f'Unsupported correction family {family}')
     x, w, b, q, face, gain = _feature_inputs(
         aligned, head_weight, head_bias, teacher_prob, face_reliable, step, class_gain)
@@ -33,7 +33,7 @@ def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable
         h = np.asarray(x[rows], dtype=np.float64)
         prob = np.exp(-np.logaddexp(0., -(h @ w.T + b)))
         teacher = np.asarray(q[rows], dtype=np.float64)[:, None, :]
-        if family == 'soft':
+        if family in ('soft', 'direct_soft'):
             error = prob - teacher
         else:
             positive = hard_prompt(teacher)
@@ -42,8 +42,11 @@ def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable
             error = (prob - positive) * np.where(positive, pos_weight * confidence, np.float32(.0001))
         if class_gain is not None:
             error *= gain
-        norm_sq = np.einsum('nvd,nvd->nv', h, h)
-        delta = (step * (norm_sq + 1.))[:, :, None] * (error @ w)
+        scale = step
+        if family != 'direct_soft':
+            norm_sq = np.einsum('nvd,nvd->nv', h, h)
+            scale = (step * (norm_sq + 1.))[:, :, None]
+        delta = scale * (error @ w)
         delta[~face[rows], 2] = 0.
         result[rows] = h - delta
     if not np.isfinite(result).all():

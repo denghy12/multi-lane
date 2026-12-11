@@ -48,6 +48,17 @@ class FeatureRefineGradientTest(unittest.TestCase):
                 np.testing.assert_allclose(observed, self.autograd_step(family), rtol=1e-8, atol=1e-9)
                 np.testing.assert_array_equal(observed[~self.face, 2], self.h[~self.face, 2])
 
+    def test_direct_soft_gradient(self):
+        x = torch.tensor(self.h, dtype=torch.float64, requires_grad=True)
+        w = torch.as_tensor(self.w, dtype=x.dtype)
+        b = torch.as_tensor(self.b, dtype=x.dtype)
+        target = torch.as_tensor(self.q, dtype=x.dtype)[:, None].expand(-1, 3, -1)
+        loss = torch.nn.functional.binary_cross_entropy_with_logits(x @ w.T + b, target, reduction='sum')
+        grad, = torch.autograd.grad(loss, x)
+        grad[~torch.as_tensor(self.face), 2] = 0.
+        actual = refine_features(self.h, self.w, self.b, self.q, self.face, 'direct_soft', .003)
+        np.testing.assert_allclose(actual, (x - .003 * grad).detach().numpy(), rtol=0, atol=1e-12)
+
     def test_hard_reference_and_zero_step(self):
         expected = corrected_features(self.h, self.w, self.b, self.q, self.face, inside_lr=.003)
         actual = refine_features(self.h, self.w, self.b, self.q, self.face, 'hard', .003)
