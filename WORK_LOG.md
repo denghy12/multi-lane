@@ -1,3 +1,7 @@
+## 七折硬等权 BCE 全局阈值搜索
+
+新增入口 scripts/emotic/d9_k7_threshold.py，使用原正句教师和冻结门控，原图 100 张预检后先 Validation 选取再封存，Test 只运行胜出阈值。
+
 ## 2026-12-11 七折推理修正损失对照
 
 从七折评估分支切出 exp/d9-k7-hard-loss，新增硬等权特征梯度和四组服务器 CPU 评估。入口 bash scripts/emotic/run_d9_k7_hard_loss.sh。
