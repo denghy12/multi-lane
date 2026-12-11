@@ -64,7 +64,9 @@ def evaluate(split, keys, smoke):
         h['soft'] = ref['A'][rows][:,cols]
         h['prior030'] = ref['hard_equal'][rows][:,cols]
         if 'tau30' in keys:
-            np.testing.assert_array_equal(h['tau30'],h['prior030'])
+            # A smoke subset has different matrix batch sizes from the full archive.
+            np.testing.assert_allclose(h['tau30'],h['prior030'],rtol=0,atol=1e-10)
+            np.testing.assert_array_equal(h['tau30'].astype(np.float32),h['prior030'].astype(np.float32))
         if split == 'test':
             h['winner'] = h[keys[0]]
     return heads,provenance
