@@ -1,3 +1,7 @@
+## 七折门控训练与预测均使用修正特征
+
+新增 fit/eval/launcher，复用原基线 PCA/读出/初始化与教师分折，保留逐人来源审计并检查旧 Task0 训练重放。
+
 ## 2026-12-11 七折推理修正损失对照
 
 从七折评估分支切出 exp/d9-k7-hard-loss，新增硬等权特征梯度和四组服务器 CPU 评估。入口 bash scripts/emotic/run_d9_k7_hard_loss.sh。

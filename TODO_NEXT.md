@@ -1,3 +1,7 @@
+## 七折门控训练与预测均使用修正特征
+
+原门控与新门控在同一套修正后 CLS 上比较，先八阶段 Validation 再 Test。
+
 ## 2026-12-11 七折推理修正损失对照
 
 先做梯度验证与 100 张 Validation 原图预检，复现原输出后完成八阶段 Validation 封存、Test 及原图配对区间；主比较是 DiscreteLoss 减软 BCE。
