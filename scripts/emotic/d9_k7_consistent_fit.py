@@ -86,8 +86,8 @@ def prepare_pair(stage,gate,heads,q,family='hard_equal'):
     return raw,replace(updated,aligned=torch.from_numpy(refined))
 
 
-def train(task, smoke=False, family='hard_equal'):
-    out = output_root(family)/('smoke' if smoke else 'formal')/'fit'
+def train(task, smoke=False, family='hard_equal', *, root=None, teacher_loader=train_teacher, teacher_record=None):
+    out = (output_root(family) if root is None else root)/('smoke' if smoke else 'formal')/'fit'
     out.mkdir(parents=True,exist_ok=True)
     pt = out/f'task{task}.pt'
     if pt.with_suffix('.json').is_file():
@@ -115,7 +115,7 @@ def train(task, smoke=False, family='hard_equal'):
     cohort = manifest['tasks'][str(task)]
     images, people = cohort['all_image_ids'],cohort['all_score_ids']
     oi,pi = {k:i for i,k in enumerate(images)},{k:i for i,k in enumerate(people)}
-    inds,face_table,all_q,slot = train_teacher(task)
+    inds,face_table,all_q,slot = teacher_loader(task)
     n,m,c = len(images),len(people),len(task_indices(task))
     def empty():
         return Prepared(torch.empty((m,3,512),dtype=torch.float64),torch.empty(m,dtype=torch.bool),
@@ -195,5 +195,5 @@ def train(task, smoke=False, family='hard_equal'):
     write_json(pt.with_suffix('.json'),dict(task=task,family=family,smoke=smoke,sha256=sha256_file(pt),audit_sha256=sha256_file(audit),
                images=n,scored=m,roster=len(audit_ids),teacher_slots={str(k):teacher_slots.count(k) for k in (-1,0,1,2)},
                raw_replay=parity,history=history,source_gate_sha=signed[name+'.pt'],
-               teacher_seal=sha256_file(TEXT/'validation_seal.json')))
+               teacher_seal=sha256_file(teacher_record or TEXT/'validation_seal.json')))
     print('fit',task,n,m,history['final_bce'],'raw replay',parity,flush=True)

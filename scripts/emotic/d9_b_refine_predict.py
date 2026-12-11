@@ -113,7 +113,7 @@ def predict_task(stage, gate, means, q, grouped):
 
 @torch.inference_mode()
 def predict_split(split, candidates, max_images=None, *, task_gains=None, gate_source=B_ROOT, gate_reader=load_gate,
-                  teacher_provider=None, with_view_prob=False):
+                  teacher_provider=None, with_view_prob=False, feature_teacher=None):
     """Predict all requested routes from one read of the frozen split's complete CLS roster."""
     if split not in ('val', 'test') or not candidates or (max_images is not None and max_images < 1):
         raise ValueError('Invalid split, empty candidate grid or invalid image limit')
@@ -167,6 +167,12 @@ def predict_split(split, candidates, max_images=None, *, task_gains=None, gate_s
             grouped[family, float(step), gain].append(name)
         stage.cls = block.cls[keep, task]
         q = reference['teacher_prob'][keep][:, cols]
+        if feature_teacher is not None:
+            if teacher_provider is not None:
+                raise ValueError('Expected a single teacher source')
+            q = feature_teacher(task, stage.cls, stage.roster_reliable)
+            if q.shape != (len(ids), len(cols)) or not np.isfinite(q).all() or ((q < 0) | (q > 1)).any():
+                raise ValueError('Invalid task-feature teacher probabilities')
         if teacher_provider is None:
             head, checks = predict_task(stage, gate, means, q, grouped)
         else:

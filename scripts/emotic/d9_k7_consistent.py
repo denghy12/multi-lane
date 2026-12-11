@@ -17,9 +17,9 @@ from scripts.emotic.d9_k7_text import seven_gate
 from scripts.emotic.evaluate_d9_relation import write_json
 
 
-def new_gate(task,heads,signed,*,family='hard_equal'):
+def new_gate(task,heads,signed,*,family='hard_equal',root=None):
     gate,_,old_sha=seven_gate(task,heads,signed)
-    path=fitting.output_root(family)/'formal/fit'/f'task{task}.pt'
+    path=(fitting.output_root(family) if root is None else root)/'formal/fit'/f'task{task}.pt'
     record=read(path.with_suffix('.json'))
     if record.get('family','hard_equal')!=family or record['task']!=task or record['smoke'] or record['source_gate_sha']!=old_sha:
         raise ValueError('Gate fit identity differs from deployment')
