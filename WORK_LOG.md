@@ -1,3 +1,7 @@
+## 2026-12-11 软目标直接修正用于七折门控训练
+
+exp/d9-soft-direct-consistent 补做软目标直接修正的训练时机消融，复用旧 Full 头、七折和全 TRAIN 模型已有特征。入口 scripts/emotic/run_d9_soft_direct_consistent.sh。
+
 ## 2026-12-11 硬伪标签直接修正 CLS
 
 exp/d9-hard-direct：在同一七折协议下比较原仿射更新与直接 CLS 更新。复用已封存的折外和推理特征。

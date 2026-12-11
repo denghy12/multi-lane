@@ -12,9 +12,12 @@ from scripts.emotic import d9_cocoer_eight_metrics as metrics
 from scripts.emotic import d9_k7_consistent_fit as fitting
 from scripts.emotic.d9_a_eight_eval import read, require_digest
 from scripts.emotic.d9_cocoer_full_gate import archive_predictions,verify_seal
-from scripts.emotic.d9_k7_consistent_fit import ROOT,PRIOR,K7
+from scripts.emotic.d9_k7_consistent_fit import PRIOR,K7,DIRECT_SOFT,DIRECT_SOFT_STEP
 from scripts.emotic.d9_k7_text import seven_gate
 from scripts.emotic.evaluate_d9_relation import write_json
+
+
+DIRECT_REFERENCE = Path('../multi-lane-main-d9-direct-step/output/d9_direct_step/seed1/formal')
 
 
 def new_gate(task,heads,signed,*,family='hard_equal',step=.001,root=None):
@@ -37,12 +40,14 @@ def new_gate(task,heads,signed,*,family='hard_equal',step=.001,root=None):
 
 def evaluate(split,smoke,family='hard_equal'):
     base=fitting.output_root(family)
-    prior_field={'soft':'A','hard':'discrete','hard_equal':'hard_equal'}[family]
+    step = DIRECT_SOFT_STEP if family == DIRECT_SOFT else .001
+    prior = DIRECT_REFERENCE if family == DIRECT_SOFT else PRIOR
+    prior_field = {'soft':'A', 'hard':'discrete', 'hard_equal':'hard_equal', DIRECT_SOFT:'step30'}[family]
     root=base/('smoke' if smoke else 'formal')
     root.mkdir(parents=True,exist_ok=True)
-    config=dict(seed=1,folds=7,step=.001,threshold=None if family=='soft' else .30,family=family,smoke=smoke,
+    config=dict(seed=1,folds=7,step=step,threshold=None if family in ('soft',DIRECT_SOFT) else .30,family=family,smoke=smoke,
                 train='correct OOF CLS then fit',steps=100,eval='correct then route',
-                baseline_seal=sha256_file(PRIOR/'validation_seal.json'),
+                baseline_seal=sha256_file(prior/'validation_seal.json'),
                 fits=[sha256_file(base/'formal/fit'/f'task{i}.json') for i in range(8)],
                 code=[sha256_file(Path(f)) for f in (__file__,fitting.__file__,visual.__file__)])
     seal=root/'validation_seal.json'
@@ -60,18 +65,21 @@ def evaluate(split,smoke,family='hard_equal'):
         return
     results={}
     provenance={}
-    for name,loader in [('old',seven_gate),('new',partial(new_gate,family=family))]:
-        heads,source=visual.predict_split(split,{name:(family,.001)},100 if smoke else None,
+    for name,loader in [('old',seven_gate),('new',partial(new_gate,family=family,step=step))]:
+        heads,source=visual.predict_split(split,{name:(family,step)},100 if smoke else None,
                                           gate_source=K7,gate_reader=loader)
         results[name]=heads
         provenance[name]=source
-    prev=PRIOR/f'{split}_summary.json'
+    prev=prior/f'{split}_summary.json'
     if split=='val':
-        require_digest(prev,read(PRIOR/'validation_seal.json')['files'][prev.name])
-    else:
-        require_digest(PRIOR/'validation_seal.json',read(prev)['validation_seal_sha256'])
-    baseline=PRIOR/f'{split}_predictions.npz'
-    require_digest(baseline,read(prev)['prediction_sha256'])
+        require_digest(prev,read(prior/'validation_seal.json')['files'][prev.name])
+    reference = read(prev)
+    if split == 'test':
+        require_digest(prior/'validation_seal.json',reference['validation_seal_sha256'])
+    if family == DIRECT_SOFT and (reference['selected'], reference['step']) != (prior_field, step):
+        raise ValueError('Expected the locked direct soft-BCE baseline step')
+    baseline=prior/f'{split}_predictions.npz'
+    require_digest(baseline,reference['prediction_sha256'])
     heads=results['new']
     with np.load(baseline) as saved:
         ids=heads[0]['roster_ids']
@@ -106,14 +114,15 @@ if __name__=='__main__':
     parser.add_argument('phase',choices=('fit','val','test'))
     parser.add_argument('--task',type=int,choices=range(8))
     parser.add_argument('--smoke',action='store_true')
-    parser.add_argument('--family',choices=fitting.FAMILIES,default='hard_equal')
+    parser.add_argument('--family',choices=(*fitting.FAMILIES,DIRECT_SOFT),default='hard_equal')
     args=parser.parse_args()
     torch.set_num_threads(2)
     torch.use_deterministic_algorithms(True)
     if args.phase=='fit':
         if args.task is None:
             parser.error('Fit requires a task')
-        fitting.train(args.task,args.smoke,args.family)
+        step = DIRECT_SOFT_STEP if args.family == DIRECT_SOFT else .001
+        fitting.train(args.task,args.smoke,args.family,step=step)
     elif args.smoke and args.phase=='test':
         parser.error('Use Validation for smoke')
     else:

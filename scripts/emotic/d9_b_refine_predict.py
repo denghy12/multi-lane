@@ -23,7 +23,7 @@ def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable
     if family == 'hard':
         return corrected_features(aligned, head_weight, head_bias, teacher_prob, face_reliable,
                                   inside_lr=step, class_gain=class_gain)
-    if family not in ('soft', 'hard_equal', 'direct_hard_equal', 'positive_conf'):
+    if family not in ('soft', 'direct_soft', 'hard_equal', 'direct_hard_equal', 'positive_conf'):
         raise ValueError(f'Unsupported correction family {family}')
     x, w, b, q, face, gain = _feature_inputs(
         aligned, head_weight, head_bias, teacher_prob, face_reliable, step, class_gain)
@@ -33,7 +33,7 @@ def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable
         h = np.asarray(x[rows], dtype=np.float64)
         prob = np.exp(-np.logaddexp(0., -(h @ w.T + b)))
         teacher = np.asarray(q[rows], dtype=np.float64)[:, None, :]
-        if family == 'soft':
+        if family in ('soft', 'direct_soft'):
             error = prob - teacher
         elif family in ('hard_equal', 'direct_hard_equal'):
             error = prob - hard_prompt(teacher)
@@ -45,7 +45,7 @@ def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable
         if class_gain is not None:
             error *= gain
         scale = step
-        if family != 'direct_hard_equal':
+        if family not in ('direct_soft', 'direct_hard_equal'):
             norm_sq = np.einsum('nvd,nvd->nv', h, h)
             scale = (step * (norm_sq + 1.))[:, :, None]
         delta = scale * (error @ w)
