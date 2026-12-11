@@ -36,13 +36,18 @@ class FeatureRefineGradientTest(unittest.TestCase):
                     gain = (q - .3).clamp(0., .7) / .7
                     weights = torch.where(y.bool(), gain * float(np.float32(1)/np.log(np.float32(2.2))),
                                           float(np.float32(.0001)))
+                    if family == 'hard_equal':
+                        weights = torch.ones_like(q)
+                    elif family == 'hard':
+                        weights = torch.where(y.bool(), torch.full_like(q, float(np.float32(1)/np.log(np.float32(2.2)))),
+                                              torch.full_like(q, float(np.float32(.0001))))
                     loss = F.binary_cross_entropy_with_logits(logits, y, weight=weights, reduction='sum')
                 da, db = torch.autograd.grad(loss, (a, b))
                 out[i, v] = ((a.detach() - .003 * da) @ x - .003 * db).numpy()
         return out
 
-    def test_soft_and_confidence_gradients(self):
-        for family in ('soft', 'positive_conf'):
+    def test_affine_gradients_against_autograd(self):
+        for family in ('soft', 'positive_conf', 'hard_equal', 'hard'):
             with self.subTest(family=family):
                 observed = refine_features(self.h, self.w, self.b, self.q, self.face, family, .003)
                 np.testing.assert_allclose(observed, self.autograd_step(family), rtol=1e-8, atol=1e-9)
@@ -52,6 +57,6 @@ class FeatureRefineGradientTest(unittest.TestCase):
         expected = corrected_features(self.h, self.w, self.b, self.q, self.face, inside_lr=.003)
         actual = refine_features(self.h, self.w, self.b, self.q, self.face, 'hard', .003)
         np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-12)
-        for family in ('hard', 'soft', 'positive_conf'):
+        for family in ('hard', 'hard_equal', 'soft', 'positive_conf'):
             unchanged = refine_features(self.h, self.w, self.b, self.q, self.face, family, 0.)
             np.testing.assert_array_equal(unchanged, self.h)

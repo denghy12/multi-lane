@@ -23,7 +23,7 @@ def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable
     if family == 'hard':
         return corrected_features(aligned, head_weight, head_bias, teacher_prob, face_reliable,
                                   inside_lr=step, class_gain=class_gain)
-    if family not in ('soft', 'positive_conf'):
+    if family not in ('soft', 'hard_equal', 'positive_conf'):
         raise ValueError(f'Unsupported correction family {family}')
     x, w, b, q, face, gain = _feature_inputs(
         aligned, head_weight, head_bias, teacher_prob, face_reliable, step, class_gain)
@@ -35,6 +35,8 @@ def refine_features(aligned, head_weight, head_bias, teacher_prob, face_reliable
         teacher = np.asarray(q[rows], dtype=np.float64)[:, None, :]
         if family == 'soft':
             error = prob - teacher
+        elif family == 'hard_equal':
+            error = prob - hard_prompt(teacher)
         else:
             positive = hard_prompt(teacher)
             confidence = np.clip((teacher - .3) / .7, 0., 1.)
@@ -111,7 +113,7 @@ def predict_task(stage, gate, means, q, grouped):
 
 @torch.inference_mode()
 def predict_split(split, candidates, max_images=None, *, task_gains=None, gate_source=B_ROOT, gate_reader=load_gate,
-                  teacher_provider=None):
+                  teacher_provider=None, with_view_prob=False):
     """Predict all requested routes from one read of the frozen split's complete CLS roster."""
     if split not in ('val', 'test') or not candidates or (max_images is not None and max_images < 1):
         raise ValueError('Invalid split, empty candidate grid or invalid image limit')
@@ -186,6 +188,10 @@ def predict_split(split, candidates, max_images=None, *, task_gains=None, gate_s
             old = reference[archive_key][keep][:, cols]
             np.testing.assert_allclose(head[key], old, rtol=0, atol=1e-9)
             checks['candidate_stats'][key]['historic_logit_max_abs'] = float(np.max(np.abs(head[key]-old)))
+        if with_view_prob:
+            aligned = gate.prepare(stage).aligned
+            head['view_prob'] = (aligned @ gate.head_weights[0].T + gate.head_biases[0]).sigmoid().numpy()
+            head['face_ok'] = np.asarray(stage.roster_reliable)
         head.update(roster_ids=ids, image_ids=stage.image_ids[owners.numpy()], teacher_prob=q)
         heads.append(head)
         audit.append(dict(task=task, gate_sha256=fit_sha, **checks))

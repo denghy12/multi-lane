@@ -1,3 +1,7 @@
+## 2026-12-11 七折推理修正损失对照
+
+先做梯度验证与 100 张 Validation 原图预检，复现原输出后完成八阶段 Validation 封存、Test 及原图配对区间；主比较是 DiscreteLoss 减软 BCE。
+
 ## 2026-12-10 七折正负提示对照
 
 跟踪 output/d9_k7_dual_prompt/seed1/queue_status.tsv。现有四/六/八折任务结束且有空闲卡后，执行提取、100 张 Validation 原图预检、八阶段 Validation 封存与预定三组 Test。主比较 B 减 A，C/D 仅验证；查看折外教师 AP、固定召回误报、排序修对/带错以及最终配对区间。

@@ -1,3 +1,7 @@
+## 2026-12-11 七折推理修正损失对照
+
+从七折评估分支切出 exp/d9-k7-hard-loss，新增硬等权特征梯度和四组服务器 CPU 评估。入口 bash scripts/emotic/run_d9_k7_hard_loss.sh。
+
 ## 2026-12-10 七折正负提示对照
 
 实现同一视图多模板打分、原教师校准人群及三折重放、四组预测和按原图配对评估。排队入口 bash scripts/emotic/run_d9_k7_dual_prompt.sh，前置检查包括原八头 TRAIN 教师重建、梯度和缺脸处理。
