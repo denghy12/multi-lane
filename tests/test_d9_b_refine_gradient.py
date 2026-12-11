@@ -53,10 +53,23 @@ class FeatureRefineGradientTest(unittest.TestCase):
                 np.testing.assert_allclose(observed, self.autograd_step(family), rtol=1e-8, atol=1e-9)
                 np.testing.assert_array_equal(observed[~self.face, 2], self.h[~self.face, 2])
 
+    def test_direct_hard_equal_against_autograd(self):
+        x = torch.tensor(self.h, requires_grad=True)
+        w, b = torch.tensor(self.w), torch.tensor(self.b)
+        target = (torch.tensor(self.q).float() > np.float32(.3)).double()
+        loss = torch.nn.functional.binary_cross_entropy_with_logits(
+            x @ w.T + b, target[:, None].expand(-1, 3, -1), reduction='sum')
+        gradient, = torch.autograd.grad(loss, x)
+        gradient[~self.face, 2] = 0.
+        step = .003
+        observed = refine_features(self.h, self.w, self.b, self.q, self.face, 'direct_hard_equal', step)
+        np.testing.assert_allclose(observed, (x - step * gradient).detach().numpy(), rtol=0, atol=1e-12)
+        np.testing.assert_array_equal(observed[~self.face, 2], self.h[~self.face, 2])
+
     def test_hard_reference_and_zero_step(self):
         expected = corrected_features(self.h, self.w, self.b, self.q, self.face, inside_lr=.003)
         actual = refine_features(self.h, self.w, self.b, self.q, self.face, 'hard', .003)
         np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-12)
-        for family in ('hard', 'hard_equal', 'soft', 'positive_conf'):
+        for family in ('hard', 'hard_equal', 'direct_hard_equal', 'soft', 'positive_conf'):
             unchanged = refine_features(self.h, self.w, self.b, self.q, self.face, family, 0.)
             np.testing.assert_array_equal(unchanged, self.h)
