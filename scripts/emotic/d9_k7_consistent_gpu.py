@@ -11,24 +11,25 @@ import torch
 from multi_lane.track_a.openai_clip_loader import sha256_file
 from multi_lane.track_a.runner import task_indices
 from scripts.emotic.d9_a_eight_eval import read, require_digest
-from scripts.emotic.d9_k7_consistent_fit import ROOT,PRIOR
+from scripts.emotic.d9_k7_consistent_fit import output_root,FAMILIES,PRIOR
 from scripts.emotic.evaluate_d9_relation import write_json
 
 
-def await_summary(path):
+def await_summary(path, session):
     for _ in range(300):
         if path.is_file():
             return read(path)
-        if subprocess.run(['tmux','has-session','-t','=d9_k7_consistent_1211'],capture_output=True).returncode:
+        if subprocess.run(['tmux','has-session','-t','='+session],capture_output=True).returncode:
             if not path.is_file():
                 raise RuntimeError(f'CPU evaluation ended before {path}')
         time.sleep(2)
     raise TimeoutError(path)
 
 
-def run(task):
-    root=ROOT/'formal'
-    out=ROOT/'gpu_audit'
+def run(task,family='hard_equal'):
+    root=output_root(family)/'formal'
+    out=output_root(family)/'gpu_audit'
+    session='d9_k7_consistent_1211' if family=='hard_equal' else 'd9_k7_consistent_two'
     out.mkdir(parents=True,exist_ok=True)
     # Keep a contiguous reusable PyTorch allocator segment for this worker's lifetime.
     # The remaining 512 MiB covers driver workspace and non-allocator CUDA overhead.
@@ -38,7 +39,7 @@ def run(task):
     if space>0:
         buf=torch.empty(space,dtype=torch.uint8,device='cuda')
         del buf
-    props=dict(task=task,pid=os.getpid(),device=os.environ['CUDA_VISIBLE_DEVICES'],
+    props=dict(task=task,family=family,pid=os.getpid(),device=os.environ['CUDA_VISIBLE_DEVICES'],
                reserved_mib=torch.cuda.memory_reserved()//1024**2,total_mib=total//1024**2)
     write_json(out/f'gpu{task}_start.json',props)
     cols=list(task_indices(task))
@@ -49,7 +50,7 @@ def run(task):
         q=torch.as_tensor(prior['teacher_prob'][:,cols],device='cuda')
         props['val_teacher_positive']=(q.float()>.30).sum(0).cpu().tolist()
     for split in ('val','test'):
-        summary=await_summary(root/f'{split}_summary.json')
+        summary=await_summary(root/f'{split}_summary.json',session)
         path=root/f'{split}_predictions.npz'
         require_digest(path,summary['prediction_sha256'])
         if split=='test':
@@ -78,4 +79,6 @@ def run(task):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('task',type=int,choices=range(8))
-    run(parser.parse_args().task)
+    parser.add_argument('--family',choices=FAMILIES,default='hard_equal')
+    args=parser.parse_args()
+    run(args.task,args.family)

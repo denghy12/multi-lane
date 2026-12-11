@@ -1,5 +1,6 @@
 """Compare gates trained on corrected vs uncorrected OOF CLS under identical inference."""
 import argparse
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -16,11 +17,11 @@ from scripts.emotic.d9_k7_text import seven_gate
 from scripts.emotic.evaluate_d9_relation import write_json
 
 
-def new_gate(task,heads,signed):
+def new_gate(task,heads,signed,*,family='hard_equal'):
     gate,_,old_sha=seven_gate(task,heads,signed)
-    path=ROOT/'formal/fit'/f'task{task}.pt'
+    path=fitting.output_root(family)/'formal/fit'/f'task{task}.pt'
     record=read(path.with_suffix('.json'))
-    if record['task']!=task or record['smoke'] or record['source_gate_sha']!=old_sha:
+    if record.get('family','hard_equal')!=family or record['task']!=task or record['smoke'] or record['source_gate_sha']!=old_sha:
         raise ValueError('Gate fit identity differs from deployment')
     require_digest(path,record['sha256'])
     fit=torch.load(path,map_location='cpu',weights_only=True)
@@ -31,13 +32,15 @@ def new_gate(task,heads,signed):
     return gate.eval(),fit['means'],record['sha256']
 
 
-def evaluate(split,smoke):
-    root=ROOT/('smoke' if smoke else 'formal')
+def evaluate(split,smoke,family='hard_equal'):
+    base=fitting.output_root(family)
+    prior_field={'soft':'A','hard':'discrete','hard_equal':'hard_equal'}[family]
+    root=base/('smoke' if smoke else 'formal')
     root.mkdir(parents=True,exist_ok=True)
-    config=dict(seed=1,folds=7,step=.001,threshold=.30,family='hard_equal',smoke=smoke,
+    config=dict(seed=1,folds=7,step=.001,threshold=None if family=='soft' else .30,family=family,smoke=smoke,
                 train='correct OOF CLS then fit',steps=100,eval='correct then route',
                 baseline_seal=sha256_file(PRIOR/'validation_seal.json'),
-                fits=[sha256_file(ROOT/'formal/fit'/f'task{i}.json') for i in range(8)],
+                fits=[sha256_file(base/'formal/fit'/f'task{i}.json') for i in range(8)],
                 code=[sha256_file(Path(f)) for f in (__file__,fitting.__file__,visual.__file__)])
     seal=root/'validation_seal.json'
     prior_seal=None
@@ -54,8 +57,8 @@ def evaluate(split,smoke):
         return
     results={}
     provenance={}
-    for name,loader in [('old',seven_gate),('new',new_gate)]:
-        heads,source=visual.predict_split(split,{name:('hard_equal',.001)},100 if smoke else None,
+    for name,loader in [('old',seven_gate),('new',partial(new_gate,family=family))]:
+        heads,source=visual.predict_split(split,{name:(family,.001)},100 if smoke else None,
                                           gate_source=K7,gate_reader=loader)
         results[name]=heads
         provenance[name]=source
@@ -80,8 +83,8 @@ def evaluate(split,smoke):
                 np.testing.assert_array_equal(h[k],old[k])
             h['old']=old['old']
         before=np.concatenate([h['old'] for h in heads],axis=1)
-        np.testing.assert_allclose(before,saved['hard_equal'][rows],rtol=0,atol=1e-9)
-        replay=float(np.max(np.abs(before-saved['hard_equal'][rows])))
+        np.testing.assert_allclose(before,saved[prior_field][rows],rtol=0,atol=1e-9)
+        replay=float(np.max(np.abs(before-saved[prior_field][rows])))
         np.testing.assert_array_equal(np.concatenate([h['teacher_prob'] for h in heads],axis=1),saved['teacher_prob'][rows])
     methods=('old','new')
     report=metrics.summarize(heads,draws=10 if smoke else 400,methods=methods,
@@ -100,14 +103,15 @@ if __name__=='__main__':
     parser.add_argument('phase',choices=('fit','val','test'))
     parser.add_argument('--task',type=int,choices=range(8))
     parser.add_argument('--smoke',action='store_true')
+    parser.add_argument('--family',choices=fitting.FAMILIES,default='hard_equal')
     args=parser.parse_args()
     torch.set_num_threads(2)
     torch.use_deterministic_algorithms(True)
     if args.phase=='fit':
         if args.task is None:
             parser.error('Fit requires a task')
-        fitting.train(args.task,args.smoke)
+        fitting.train(args.task,args.smoke,args.family)
     elif args.smoke and args.phase=='test':
         parser.error('Use Validation for smoke')
     else:
-        evaluate(args.phase,args.smoke)
+        evaluate(args.phase,args.smoke,args.family)

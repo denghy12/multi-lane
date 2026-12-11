@@ -27,6 +27,17 @@ TEXT = Path('../multi-lane-main-d9-k7-dual-prompt/output/d9_k7_dual_prompt/seed1
 PRIOR = Path('../multi-lane-main-d9-k7-hard-loss/output/d9_k7_hard_loss/seed1/formal')
 
 
+FAMILIES = ('hard_equal','soft','hard')
+
+
+def output_root(family):
+    if family not in FAMILIES:
+        raise ValueError(f'Unknown correction: {family}')
+    if family == 'hard_equal':
+        return ROOT
+    return Path('output/d9_k7_consistent_two/seed1')/family
+
+
 def train_teacher(task):
     seal = read(TEXT/'validation_seal.json')['files']
     for name in ('train_scores.npz', f'fit/task{task}.npz', f'fit/task{task}.json'):
@@ -54,12 +65,12 @@ def train_teacher(task):
     return index,face,q,slot
 
 
-def prepare_pair(stage,gate,heads,q):
+def prepare_pair(stage,gate,heads,q,family='hard_equal'):
     raw = prepare_for_model(stage,gate,heads)
     w = gate.head_weights[0].numpy()
     h = raw.aligned.numpy()
     face = stage.roster_reliable.numpy()
-    refined = refine_features(h,w,gate.head_biases[0].numpy(),q,face,'hard_equal',.001)
+    refined = refine_features(h,w,gate.head_biases[0].numpy(),q,face,family,.001)
     delta = refined-h
     pinv = gate.full_pseudoinverse.numpy()
     # Fold Full also has its own trained classifier. Invert each fold's affine
@@ -75,12 +86,14 @@ def prepare_pair(stage,gate,heads,q):
     return raw,replace(updated,aligned=torch.from_numpy(refined))
 
 
-def train(task, smoke=False):
-    out = ROOT/('smoke' if smoke else 'formal')/'fit'
+def train(task, smoke=False, family='hard_equal'):
+    out = output_root(family)/('smoke' if smoke else 'formal')/'fit'
     out.mkdir(parents=True,exist_ok=True)
     pt = out/f'task{task}.pt'
     if pt.with_suffix('.json').is_file():
         detail=read(pt.with_suffix('.json'))
+        if detail.get('family','hard_equal') != family:
+            raise ValueError('Cached fit family mismatch')
         require_digest(pt,detail['sha256'])
         require_digest(pt.with_suffix('.npz'),detail['audit_sha256'])
         return
@@ -135,7 +148,7 @@ def train(task, smoke=False):
             stage = SimpleNamespace(cls=torch.from_numpy(cap['cls'][keep]),roster_reliable=torch.from_numpy(face),
                                     image_ids=keys,roster_inverse=owners,inverse=owners,score_rows=torch.arange(len(ids)))
             native_heads=(cap['head_weight'],cap['head_bias'])
-            raw, updated = prepare_pair(stage,gate,native_heads,all_q[qrows])
+            raw, updated = prepare_pair(stage,gate,native_heads,all_q[qrows],family)
             local = {p:i for i,p in enumerate(ids)}
             samples = cap['sample_ids']
             take_score = np.isin(samples,ids)
@@ -179,7 +192,7 @@ def train(task, smoke=False):
     tmp.replace(pt)
     audit=pt.with_suffix('.npz')
     save_npz(audit,ids=np.array(audit_ids),visual_fold=np.array(audit_folds),teacher_fold=np.array(teacher_slots))
-    write_json(pt.with_suffix('.json'),dict(task=task,smoke=smoke,sha256=sha256_file(pt),audit_sha256=sha256_file(audit),
+    write_json(pt.with_suffix('.json'),dict(task=task,family=family,smoke=smoke,sha256=sha256_file(pt),audit_sha256=sha256_file(audit),
                images=n,scored=m,roster=len(audit_ids),teacher_slots={str(k):teacher_slots.count(k) for k in (-1,0,1,2)},
                raw_replay=parity,history=history,source_gate_sha=signed[name+'.pt'],
                teacher_seal=sha256_file(TEXT/'validation_seal.json')))
