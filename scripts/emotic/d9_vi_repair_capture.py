@@ -26,6 +26,7 @@ PRIOR = Path('../multi-lane-main-d9-cocoer-vi/output/d9_cocoer_vi/seed1')
 FEATURES = ROOT / 'features'
 BATCH = 32
 CHUNK = 128
+PREVIOUS_CAPTURE_SHA = "5e77df3706d64eda613806591acf15d0105efa665719aad3eb713abee503c600"
 
 
 def context(split):
@@ -36,26 +37,29 @@ def context(split):
         return {name: saved[name] for name in saved.files}
 
 
-def idle_cards():
-    cmd = ['nvidia-smi', '--query-gpu=index,memory.used,utilization.gpu',
+def idle_cards(*, share=False):
+    cmd = ['nvidia-smi', '--query-gpu=index,memory.used,memory.free,utilization.gpu',
            '--format=csv,noheader,nounits']
     try:
         records = subprocess.check_output(cmd, text=True, timeout=5).splitlines()
         cards = [list(map(int, row.split(','))) for row in records]
     except (OSError, ValueError, subprocess.SubprocessError):
         return []
-    return [i for i, used, util in cards if used < 256 and util < 3]
+    if share:
+        return [i for i, used, free, util in sorted(cards, key=lambda card: (card[3], -card[2]))
+                if free >= 12 * 1024 and util <= 10]
+    return [i for i, used, free, util in cards if used < 256 and util < 3]
 
 
-def claim_gpu():
-    for index in idle_cards():
+def claim_gpu(*, share=False):
+    for index in idle_cards(share=share):
         handle = (FEATURES / f'gpu{index}.lock').open('a')
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             handle.close()
             continue
-        if index in idle_cards():
+        if index in idle_cards(share=share):
             return torch.device(f'cuda:{index}'), handle
         handle.close()
     return torch.device('cpu'), None
@@ -107,7 +111,7 @@ def worker(split, chunks, directory, threads):
                 if path.is_file():
                     continue
                 if lock is None and time.monotonic() - last_check > 20:
-                    device, lock = claim_gpu()
+                    device, lock = claim_gpu(share=split == 'test')
                     last_check = time.monotonic()
                     if lock is not None:
                         model.to(device)
@@ -139,9 +143,14 @@ def capture(split, workers, threads, smoke):
     directory = FEATURES / split
     directory.mkdir(parents=True, exist_ok=True)
     manifest = directory / 'source.json'
-    if manifest.exists() and read(manifest) != identity:
-        raise ValueError('Incompatible crop cache')
-    write_json(manifest, identity)
+    if manifest.exists():
+        previous = read(manifest)
+        compatible = dict(identity, code=PREVIOUS_CAPTURE_SHA)
+        if previous != identity and previous != compatible:
+            raise ValueError('Incompatible crop cache')
+        identity = previous
+    else:
+        write_json(manifest, identity)
     out = FEATURES / f'{split}.npz'
     if out.with_suffix('.json').exists():
         require_digest(out, read(out.with_suffix('.json'))['sha256'])
