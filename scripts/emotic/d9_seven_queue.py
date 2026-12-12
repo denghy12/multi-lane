@@ -1,0 +1,105 @@
+"""Bounded, resumable GPU 0-3 queue for three native EMOTIC schedules."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+
+from scripts.emotic.d9_stack_protocol import SCHEDULES
+
+ROOT = Path('output/d9_seven_benchmark/seed1')
+LOG = Path('logs/d9_seven_benchmark/seed1')
+GPU = range(4)
+active = [0] * 4
+last = [0.] * 4
+mutex = threading.Lock()
+
+
+@contextmanager
+def slot(mode):
+    while True:
+        with mutex:
+            free = subprocess.check_output(['nvidia-smi', '--query-gpu=memory.free',
+                                            '--format=csv,noheader,nounits'], text=True).splitlines()
+            eligible = [g for g in GPU if active[g] < 2 and int(free[g]) >= (11000 if mode == 'formal' else 6000)
+                        and time.monotonic() - last[g] > (18 if mode == 'formal' else 2)]
+            if eligible:
+                g = min(eligible, key=lambda j: (active[j], last[j]))
+                last[g] = time.monotonic()
+                active[g] += 1
+                break
+        time.sleep(3)
+    try:
+        yield g
+    finally:
+        with mutex:
+            active[g] -= 1
+
+
+def run(protocol, mode, label, gpu, *args):
+    log = LOG/mode/f'{protocol}_{label}.log'
+    cmd = [sys.executable, '-u', '-m', 'scripts.emotic.d9_stack_protocol', protocol, *map(str, args)]
+    env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu), OMP_NUM_THREADS='2', MKL_NUM_THREADS='2',
+               OPENBLAS_NUM_THREADS='1', PYTHONHASHSEED='1', CUBLAS_WORKSPACE_CONFIG=':4096:8')
+    print(time.strftime('%F %T'), mode, protocol, label, gpu, args[:2], flush=True)
+    with log.open('a') as stream:
+        subprocess.run(cmd, stdout=stream, stderr=subprocess.STDOUT, env=env, check=True)
+
+
+def branch(protocol, mode, arm):
+    out = ROOT/protocol/mode
+    name = 'full' if arm is None else f'fold{arm}'
+    with slot(mode) as gpu:
+        if not (out/'branches'/name/'training_complete.json').exists():
+            run(protocol, mode, name, gpu, 'train', 'train', '--arm', name, '--mode', mode, '--root', out)
+        extra = [] if arm is None else ['--fold', arm]
+        run(protocol, mode, name, gpu, 'io', '--out', out, '--phase', 'train', *extra)
+
+
+def finish(protocol, mode):
+    out = ROOT/protocol/mode
+    run(protocol, mode, 'gate', '', 'fusion', '--out', out, '--phase', 'fit')
+    for phase in ('val', 'test'):
+        with slot(mode) as gpu:
+            run(protocol, mode, phase, gpu, 'io', '--out', out, '--phase', phase)
+        run(protocol, mode, phase, '', 'fusion', '--out', out, '--phase', phase)
+    print(time.strftime('%F %T'), mode, protocol, 'complete', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('mode', choices=('smoke','formal'))
+    mode = parser.parse_args().mode
+    (LOG/mode).mkdir(parents=True, exist_ok=True)
+    with (LOG/'queue.lock').open('a') as lock, ThreadPoolExecutor(max_workers=8) as pool:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if mode == 'formal' and not all((ROOT/p/'smoke/test_metrics.json').exists() for p in SCHEDULES):
+            raise ValueError('Complete smoke checks before formal training')
+        starts = [pool.submit(run, p, mode, 'partition', '', 'train', 'partition',
+                              '--mode', mode, '--root', ROOT/p/mode) for p in SCHEDULES]
+        for job in starts:
+            job.result()
+        tasks = [(p, pool.submit(branch, p, mode, arm)) for arm in (None, *range(7)) for p in SCHEDULES]
+        remaining = dict.fromkeys(SCHEDULES, 8)
+        ends = []
+        while tasks:
+            for p, job in list(tasks):
+                if job.done():
+                    job.result()
+                    tasks.remove((p, job))
+                    remaining[p] -= 1
+                    if not remaining[p]:
+                        ends.append(pool.submit(finish, p, mode))
+            time.sleep(2)
+        for job in ends:
+            job.result()
+    print(time.strftime('%F %T'), mode, 'all complete', flush=True)
+
+
+if __name__ == '__main__':
+    main()
