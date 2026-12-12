@@ -106,7 +106,7 @@ class FrozenHead:
         r = (ds.abs().sum(0)+rem).amax(0)
         logits = torch.cat((torch.ones_like(rem[:1]),last(act(z)).reshape(2,-1)))
         logits = logits[None].repeat(n,1,1)
-        logits[~self.face,2] = -torch.inf
+        logits[~self.face[sl],2] = -torch.inf
         w = logits.softmax(1)
         dx = self.delta[sl]*.5
         x = self.x[sl]+dx.sum(1)
@@ -117,7 +117,7 @@ class FrozenHead:
         via_gate = torch.einsum('nvd,mvd->nmd',cov,ds)
         own = (dx*w[:,None]).sum(2)
         diag = torch.arange(n)
-        via_gate.view(n,n,self.k,-1)[diag,diag] += own
+        via_gate[diag[:,None],diag[:,None]*self.k+torch.arange(self.k)] += own
         radius = (via_gate @ self.w.T).abs().sum(1)
         span = x.amax(1)-x.amin(1)
         magnitude = dx.abs().sum(1).amax(1)
