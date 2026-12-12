@@ -66,7 +66,14 @@ def projection_loss(model, x, y, text, supervised):
     return loss
 
 
-def fit_model(kind, vectors, targets, text, device, epochs):
+def classification_loss(logits, labels, negative_weight=1.):
+    if negative_weight == 1.:
+        return F.binary_cross_entropy_with_logits(logits, labels)
+    weights = torch.where(labels == 0, negative_weight, 1.)
+    return F.binary_cross_entropy_with_logits(logits, labels, weight=weights)
+
+
+def fit_model(kind, vectors, targets, text, device, epochs, *, negative_weight=1.):
     torch.manual_seed(TRAINING['seed'])
     generator = torch.Generator().manual_seed(TRAINING['seed'])
     model = model_for(kind, targets.shape[1]).to(device)
@@ -83,7 +90,7 @@ def fit_model(kind, vectors, targets, text, device, epochs):
                 if project:
                     loss = projection_loss(model, x[rows], y[rows], text, kind in ('align','extra'))
                 else:
-                    loss = F.binary_cross_entropy_with_logits(model(x[rows]), y[rows])
+                    loss = classification_loss(model(x[rows]), y[rows], negative_weight)
                 total += loss.detach()
                 loss.backward()
                 optimizer.step()
@@ -105,12 +112,12 @@ def temperature(logits, labels):
     return float(min((1., solution.x, 10.), key=objective))
 
 
-def inputs(data, kind, split):
+def inputs(data, kind, split, *, features=FEATURES):
     owners = np.repeat(np.arange(len(data['counts'])), data['counts'])
     full = data['vectors'][owners]
     if kind in ('prior', 'full'):
         return torch.from_numpy(full)
-    path = FEATURES/f'{split}.npz'
+    path = features/f'{split}.npz'
     require_digest(path, read(path.with_suffix('.json'))['sha256'])
     with np.load(path, allow_pickle=False) as saved:
         np.testing.assert_array_equal(saved['ids'], data['ids'])

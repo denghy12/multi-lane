@@ -1,3 +1,7 @@
+## 2026-12-12 原人物名单下的七折图文修正
+
+先单测和 Task 6 小规模检查。三种改动各训八个门控，验证基准重放，四种方法以最终 Validation mAP 选定后封存，再统一评估 Test。日志和输出分别在 logs、output 下的 d9_vi_strict/seed1。
+
 ## 2026-12-12 图文教师八阶段流程已开始
 
 等待两路作业汇合，检查七折对齐、A/B 复算、Validation 封存、Test 结果和按原图配对的置信区间。日志与输出位于 logs/d9_vi_repair/seed1、output/d9_vi_repair/seed1。

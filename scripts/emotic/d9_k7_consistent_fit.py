@@ -69,12 +69,12 @@ def train_teacher(task):
     return index,face,q,slot
 
 
-def prepare_pair(stage,gate,heads,q,family='hard_equal',step=.001):
+def prepare_pair(stage,gate,heads,q,family='hard_equal',step=.001,class_gain=None):
     raw = prepare_for_model(stage,gate,heads)
     w = gate.head_weights[0].numpy()
     h = raw.aligned.numpy()
     face = stage.roster_reliable.numpy()
-    refined = refine_features(h,w,gate.head_biases[0].numpy(),q,face,family,step)
+    refined = refine_features(h,w,gate.head_biases[0].numpy(),q,face,family,step,class_gain)
     delta = refined-h
     pinv = gate.full_pseudoinverse.numpy()
     # Fold Full also has its own trained classifier. Invert each fold's affine
@@ -91,7 +91,7 @@ def prepare_pair(stage,gate,heads,q,family='hard_equal',step=.001):
 
 
 def train(task, smoke=False, family='hard_equal', *, step=.001, root=None,
-          teacher_loader=train_teacher, teacher_record=None):
+          teacher_loader=train_teacher, teacher_record=None, fold_gains=None):
     if root is None:
         root = output_root(family)
     teacher_digest = sha256_file(teacher_record or TEXT/'validation_seal.json')
@@ -158,7 +158,8 @@ def train(task, smoke=False, family='hard_equal', *, step=.001, root=None,
             stage = SimpleNamespace(cls=torch.from_numpy(cap['cls'][keep]),roster_reliable=torch.from_numpy(face),
                                     image_ids=keys,roster_inverse=owners,inverse=owners,score_rows=torch.arange(len(ids)))
             native_heads=(cap['head_weight'],cap['head_bias'])
-            raw, updated = prepare_pair(stage,gate,native_heads,all_q[qrows],family,step)
+            gain = None if fold_gains is None else fold_gains[fold]
+            raw, updated = prepare_pair(stage,gate,native_heads,all_q[qrows],family,step,gain)
             local = {p:i for i,p in enumerate(ids)}
             samples = cap['sample_ids']
             take_score = np.isin(samples,ids)
