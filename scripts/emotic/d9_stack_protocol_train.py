@@ -157,7 +157,11 @@ def main():
     directory = args.root if args.action == 'partition' else args.root / 'branches' / args.arm
     directory.mkdir(parents=True, exist_ok=True)
     with (directory / 'stage1.lock').open('a') as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # A separate GPU may be training this arm for the main queue.
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        if args.action == 'train' and (directory/'training_complete.json').exists():
+            print('Already completed by another worker', args.protocol, args.arm, flush=True)
+            return
         if args.action == 'partition':
             result = make_manifest(source, args.protocol, args.mode)
             write_identity(args.root / 'folds.json', result)

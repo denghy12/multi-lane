@@ -51,7 +51,7 @@ def run(protocol, mode, label, gpu, *args):
         subprocess.run(cmd, stdout=stream, stderr=subprocess.STDOUT, env=env, check=True)
 
 
-def branch(protocol, mode, arm):
+def branch(protocol, mode, arm, train_only=False):
     out = ROOT/protocol/mode
     name = 'full' if arm is None else f'fold{arm}'
     with slot(mode) as gpu:
@@ -66,6 +66,8 @@ def branch(protocol, mode, arm):
                         raise
                     print('GPU memory retry from epoch checkpoint', protocol, name, gpu, flush=True)
                     time.sleep(20 + 30 * attempt)
+        if train_only:
+            return
         extra = [] if arm is None else ['--fold', arm]
         run(protocol, mode, name, gpu, 'io', '--out', out, '--phase', 'train', *extra)
 
@@ -83,7 +85,24 @@ def finish(protocol, mode):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('mode', choices=('smoke','formal'))
-    mode = parser.parse_args().mode
+    parser.add_argument('--assist-gpu5', action='store_true',
+                        help='Train fold6 only. The main queue owns capture, fitting and evaluation.')
+    args = parser.parse_args()
+    mode = args.mode
+    if args.assist_gpu5:
+        global GPU
+        if mode != 'formal' or not all((ROOT/p/mode/'folds.json').is_file() and
+                                       (ROOT/p/'smoke/test_metrics.json').is_file() for p in SCHEDULES):
+            parser.error('Requires the running formal experiment and completed smoke checks')
+        GPU = (5,)
+        active[5] = last[5] = 0
+        with (LOG/'assist5.lock').open('a') as lock, ThreadPoolExecutor(max_workers=3) as pool:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            jobs = [pool.submit(branch, p, mode, 6, train_only=True) for p in SCHEDULES]
+            for job in jobs:
+                job.result()
+        print('GPU 5 training complete', flush=True)
+        return
     (LOG/mode).mkdir(parents=True, exist_ok=True)
     with (LOG/'queue.lock').open('a') as lock, ThreadPoolExecutor(max_workers=3*len(GPU)) as pool:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
