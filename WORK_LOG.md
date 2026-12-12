@@ -1,3 +1,7 @@
+## 2026-12-12 三种增量划分的图文修正
+
+codex/d9-vi-schedules 基于 fbd089f，复用各自七折与全量三路视觉归档及 CLIP 特征。B10-C4、B6-C5、B8-C6 分别 5、5、4 阶段，seed 1。图文映射增加 0.1 倍标签监督，软目标修正步长 0.003，同一任务原监督名单，禁止增加全零人物。入口 bash scripts/emotic/run_d9_vi_schedules.sh，先核对逐折名单、原始预测及小规模训练，再重训图文模型和门控，Validation 封存后 Test。结果与日志在 output、logs 的 d9_vi_schedules/seed1 目录。
+
 ## 2026-12-12 图文教师八阶段流程已开始
 
 完成裁剪余弦重放、3 项单元检查与 Task 6 教师预检，启动 TRAIN 提取和 C/D/E 教师训练。Task 0 旧 558 人、当期 5353 人、可补同图 1188 人。Task 6 分别为 62、627 和 177 人。新增七折门控训练记录、评估与脚本 scripts/emotic/run_d9_vi_repair.sh。
