@@ -1,4 +1,4 @@
-"""Bounded, resumable GPU 0-3 and 6 queue for three native EMOTIC schedules."""
+"""Bounded, resumable GPU 0-3 and 6-7 queue for three native EMOTIC schedules."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -14,7 +14,7 @@ from scripts.emotic.d9_stack_protocol import SCHEDULES
 
 ROOT = Path('output/d9_seven_benchmark/seed1')
 LOG = Path('logs/d9_seven_benchmark/seed1')
-GPU = (0, 1, 2, 3, 6)
+GPU = (7, 0, 1, 2, 3, 6)
 active = dict.fromkeys(GPU, 0)
 last = dict.fromkeys(GPU, 0.)
 mutex = threading.Lock()
@@ -26,7 +26,7 @@ def slot(mode):
         with mutex:
             free = subprocess.check_output(['nvidia-smi', '--query-gpu=memory.free',
                                             '--format=csv,noheader,nounits'], text=True).splitlines()
-            eligible = [g for g in GPU if active[g] < 3 and int(free[g]) >= (8256 if mode == 'formal' else 6000)
+            eligible = [g for g in GPU if active[g] < 3 and int(free[g]) >= (8550 if mode == 'formal' else 6000)
                         and time.monotonic() - last[g] > (24 if mode == 'formal' else 2)]
             if eligible:
                 g = min(eligible, key=lambda j: (active[j], last[j]))
@@ -56,8 +56,16 @@ def branch(protocol, mode, arm):
     name = 'full' if arm is None else f'fold{arm}'
     with slot(mode) as gpu:
         if not (out/'branches'/name/'training_complete.json').exists():
-            run(protocol, mode, name, gpu, 'train', 'train', '--arm', name, '--mode', mode, '--root', out,
-                '--prefetch', 6 if mode == 'formal' else 0)
+            for attempt, depth in enumerate((3, 0, 0, 0) if mode == 'formal' else (0,)):
+                try:
+                    run(protocol, mode, name, gpu, 'train', 'train', '--arm', name, '--mode', mode,
+                        '--root', out, '--prefetch', depth)
+                    break
+                except subprocess.CalledProcessError as exc:
+                    if mode != 'formal' or exc.returncode != 75 or attempt == 3:
+                        raise
+                    print('GPU memory retry from epoch checkpoint', protocol, name, gpu, flush=True)
+                    time.sleep(20 + 30 * attempt)
         extra = [] if arm is None else ['--fold', arm]
         run(protocol, mode, name, gpu, 'io', '--out', out, '--phase', 'train', *extra)
 

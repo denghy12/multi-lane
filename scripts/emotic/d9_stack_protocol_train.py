@@ -136,12 +136,13 @@ def main():
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--mode', choices=('smoke', 'formal'), required=True)
     parser.add_argument('--workers', type=int, default=2)
-    parser.add_argument('--prefetch', type=int, choices=(0, 6), default=0)
+    parser.add_argument('--prefetch', type=int, choices=(0, 3, 6), default=0)
     args = parser.parse_args()
     if args.prefetch:
         from torch.utils.data import DataLoader
         from scripts.emotic.d9_tenfold_prefetch import PrefetchedLoader
         def loader(*a, **kw):
+            torch.cuda.empty_cache()
             return PrefetchedLoader(DataLoader(*a, **kw), args.prefetch)
         training.DataLoader = loader
         print('GPU input lookahead batches:', args.prefetch, flush=True)
@@ -163,7 +164,11 @@ def main():
             print(args.protocol, args.mode, 'TRAIN originals:', len(result['all_image_ids']),
                   'current task people:', [r['official_people'] for r in result['tasks'].values()], flush=True)
         else:
-            train(args, source, inputs)
+            try:
+                train(args, source, inputs)
+            except torch.cuda.OutOfMemoryError as exc:
+                print('CUDA OOM, retry from saved epoch:', exc, flush=True)
+                raise SystemExit(75)
 
 
 if __name__ == '__main__':
