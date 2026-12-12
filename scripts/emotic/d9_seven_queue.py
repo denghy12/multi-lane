@@ -26,8 +26,8 @@ def slot(mode):
         with mutex:
             free = subprocess.check_output(['nvidia-smi', '--query-gpu=memory.free',
                                             '--format=csv,noheader,nounits'], text=True).splitlines()
-            eligible = [g for g in GPU if active[g] < 2 and int(free[g]) >= (11000 if mode == 'formal' else 6000)
-                        and time.monotonic() - last[g] > (18 if mode == 'formal' else 2)]
+            eligible = [g for g in GPU if active[g] < 3 and int(free[g]) >= (8704 if mode == 'formal' else 6000)
+                        and time.monotonic() - last[g] > (35 if mode == 'formal' else 2)]
             if eligible:
                 g = min(eligible, key=lambda j: (active[j], last[j]))
                 last[g] = time.monotonic()
@@ -76,7 +76,7 @@ def main():
     parser.add_argument('mode', choices=('smoke','formal'))
     mode = parser.parse_args().mode
     (LOG/mode).mkdir(parents=True, exist_ok=True)
-    with (LOG/'queue.lock').open('a') as lock, ThreadPoolExecutor(max_workers=8) as pool:
+    with (LOG/'queue.lock').open('a') as lock, ThreadPoolExecutor(max_workers=12) as pool:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         if mode == 'formal' and not all((ROOT/p/'smoke/test_metrics.json').exists() for p in SCHEDULES):
             raise ValueError('Complete smoke checks before formal training')
