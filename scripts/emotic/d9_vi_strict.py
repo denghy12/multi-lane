@@ -83,6 +83,7 @@ def split_indices(rows, fold, outer):
 
 
 def check_rows(ids, rows, y, slot, manifest, task):
+    slot = np.asarray(slot)
     owners = {im:f['fold'] for f in manifest['folds'] for im in f['holdout_images']}
     if len(owners) != sum(len(f['holdout_images']) for f in manifest['folds']):
         raise ValueError('Original image assigned twice')
