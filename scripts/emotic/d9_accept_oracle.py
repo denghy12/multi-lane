@@ -87,7 +87,11 @@ def solve(job):
     split,smoke,task = job
     ref,common,features,state,record,signed = load(split,smoke)
     cols = list(task_indices(task))
-    require_digest(OLD/f'formal/fit/task{task}.json',record['config']['fits'][task])
+    # The original evaluator stored four gates per task, baseline first.
+    fits = record['config']['fits']
+    if len(fits) != 32:
+        raise ValueError('Unexpected source fit order')
+    require_digest(OLD/f'formal/fit/task{task}.json',fits[4*task])
     gate,_,sha = checked_gate(OLD,task,visual.legacy.head_rows(state,task),signed)
     if sha != record['sources']['baseline']['per_head'][task]['gate_sha256']:
         raise ValueError('Changed gate weights')
