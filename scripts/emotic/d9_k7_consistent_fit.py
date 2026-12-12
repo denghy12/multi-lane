@@ -203,7 +203,7 @@ def train(task, smoke=False, family='hard_equal', *, step=.001, root=None,
     audit=pt.with_suffix('.npz')
     save_npz(audit,ids=np.array(audit_ids),visual_fold=np.array(audit_folds),teacher_fold=np.array(teacher_slots))
     write_json(pt.with_suffix('.json'),dict(task=task,family=family,step=step,smoke=smoke,sha256=sha256_file(pt),audit_sha256=sha256_file(audit),
-               images=n,scored=m,roster=len(audit_ids),teacher_slots={str(k):teacher_slots.count(k) for k in (-1,0,1,2)},
+               images=n,scored=m,roster=len(audit_ids),teacher_slots={str(k):teacher_slots.count(k) for k in sorted(set(teacher_slots) | {-1,0,1,2})},
                raw_replay=parity,history=history,source_gate_sha=signed[name+'.pt'],
                teacher_seal=teacher_digest))
     print('fit',task,n,m,history['final_bce'],'raw replay',parity,flush=True)
