@@ -39,19 +39,21 @@ def checked_manifest(out, protocol):
 def label_lookup(split, columns):
     from scipy.io import loadmat
     from multi_lane.continual_datasets.continual_datasets import EMOTIC
+    # Only use the stateless annotation helpers. Do not open unrelated splits.
+    reader = EMOTIC.__new__(EMOTIC)
     mat = loadmat(input_paths().data_root / 'CVPR17_Annotations.mat', squeeze_me=True,
                   struct_as_record=False, variable_names=[split])
     task_names = [CLASS_ORDER[c] for c in columns]
     vocabulary = set(CLASS_ORDER)
     rows = {}
-    for item in EMOTIC._as_list(mat[split]):
-        for i, person in enumerate(EMOTIC._as_list(item.person)):
-            cats = set(EMOTIC._categories_from_person(person))
+    for item in reader._as_list(mat[split]):
+        for i, person in enumerate(reader._as_list(item.person)):
+            cats = set(reader._categories_from_person(person))
             if not cats:
                 continue
             if not cats <= vocabulary:
                 raise ValueError(f'Unknown EMOTIC annotation in {split}: {cats - vocabulary}')
-            name = EMOTIC._sample_id(split, item.folder, item.filename, i)
+            name = reader._sample_id(split, item.folder, item.filename, i)
             if name in rows:
                 raise ValueError(f'Duplicate annotated person: {name}')
             rows[name] = (len(rows), np.asarray([c in cats for c in task_names], dtype=np.float32))
