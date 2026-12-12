@@ -1,3 +1,7 @@
+## 2026-12-12 七折图文教师与人物级参考分对照
+
+新增 d9_vi_repair_capture.py，复用已核验的 Full 与文本向量，按原图提取 Person、可靠 Face 并重放原图文余弦。八张卡检查时均有任务，优先让 CPU 分块并行，有空卡再加入。
+
 ## 2026-12-11 CocoER V-I 教师软目标对照
 
 exp/d9-cocoer-vi，计划复现 Full 余弦并核对原图三折，锁定八阶段 Validation 后评估 Test；新增教师、评估入口与运行脚本。
