@@ -66,6 +66,12 @@ def predict(job):
                                 gate_reader=partial(checked_gate,base), teacher_provider=provide)
 
 
+def roster_counts(images):
+    # stats() selects and orders scored rows itself, using full-roster indices.
+    _, inv, counts = np.unique(images, return_inverse=True, return_counts=True)
+    return counts[inv]
+
+
 def evaluate(split, smoke):
     if smoke and split != 'val':
         raise ValueError('No Test smoke')
@@ -124,9 +130,8 @@ def evaluate(split, smoke):
     if not smoke:
         for key,val in summary['aggregate']['G'].items():
             np.testing.assert_allclose(values['aggregate']['baseline'][key],val,atol=1e-9,rtol=0.)
-    _,inv,counts = np.unique(heads[0]['image_ids'],return_inverse=True,return_counts=True)
-    idx = heads[0]['row_ids']>=0
-    values['teacher_quality'] = {n:stats(heads,n,counts[inv[idx]]) for n in METHODS}
+    counts = roster_counts(heads[0]['image_ids'])
+    values['teacher_quality'] = {n:stats(heads,n,counts) for n in METHODS}
     archive = root/f'{split}_predictions.npz'
     report = root/f'{split}_summary.json'
     archive_predictions(archive, heads, (*METHODS,*['q_fixed_'+n for n in METHODS]))

@@ -7,6 +7,12 @@ from scripts.emotic.d9_b_refine_predict import refine_features
 
 
 class StrictTests(unittest.TestCase):
+    def test_unscored_roster_person(self):
+        from scripts.emotic.d9_vi_strict_eval import roster_counts
+        rows = np.array([1,-1,0])
+        counts = roster_counts(['a','a','b'])
+        np.testing.assert_array_equal(counts[rows >= 0],[2,1])
+
     def test_negative_gradient(self):
         z = torch.zeros(2, requires_grad=True)
         classification_loss(z,torch.tensor([0.,1.]),1.5).backward()
