@@ -49,7 +49,12 @@ def predict(job):
         require_digest(path, read(path.with_suffix('.json'))['sha256'])
         model = teacher.PersonTeacher(len(task_indices(task)))
         model.load_state_dict(torch.load(path, weights_only=True, map_location='cpu')['state'])
-        logits = model.eval()(x[ix]).detach().numpy().astype(float)
+        # Reproduce the archived full-batch float32 GEMM even for the
+        # 100-image smoke subset. Select rows after the teacher forward.
+        if smoke:
+            logits = model.eval()(x).detach().numpy()[ix].astype(float)
+        else:
+            logits = model.eval()(x[ix]).detach().numpy().astype(float)
         if name == 'negative':
             return expit(logits/info['deployment']['negative_temp'])
         if name == 'calibration':
