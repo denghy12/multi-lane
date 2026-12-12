@@ -85,23 +85,26 @@ def finish(protocol, mode):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('mode', choices=('smoke','formal'))
-    parser.add_argument('--assist-gpu5', action='store_true',
-                        help='Train fold6 only. The main queue owns capture, fitting and evaluation.')
+    helper = parser.add_mutually_exclusive_group()
+    for gpu in (4, 5):
+        helper.add_argument(f'--assist-gpu{gpu}', dest='helper', action='store_const', const=gpu,
+                            help=f'Train fold{gpu+1} only. The main queue owns capture, fitting and evaluation.')
     args = parser.parse_args()
     mode = args.mode
-    if args.assist_gpu5:
+    if args.helper is not None:
         global GPU
         if mode != 'formal' or not all((ROOT/p/mode/'folds.json').is_file() and
                                        (ROOT/p/'smoke/test_metrics.json').is_file() for p in SCHEDULES):
             parser.error('Requires the running formal experiment and completed smoke checks')
-        GPU = (5,)
-        active[5] = last[5] = 0
-        with (LOG/'assist5.lock').open('a') as lock, ThreadPoolExecutor(max_workers=3) as pool:
+        gpu = args.helper
+        GPU = (gpu,)
+        active[gpu] = last[gpu] = 0
+        with (LOG/f'assist{gpu}.lock').open('a') as lock, ThreadPoolExecutor(max_workers=3) as pool:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            jobs = [pool.submit(branch, p, mode, 6, train_only=True) for p in SCHEDULES]
+            jobs = [pool.submit(branch, p, mode, gpu + 1, train_only=True) for p in SCHEDULES]
             for job in jobs:
                 job.result()
-        print('GPU 5 training complete', flush=True)
+        print(f'GPU {gpu} training complete', flush=True)
         return
     (LOG/mode).mkdir(parents=True, exist_ok=True)
     with (LOG/'queue.lock').open('a') as lock, ThreadPoolExecutor(max_workers=3*len(GPU)) as pool:
