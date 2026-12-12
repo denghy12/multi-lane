@@ -136,7 +136,15 @@ def main():
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--mode', choices=('smoke', 'formal'), required=True)
     parser.add_argument('--workers', type=int, default=2)
+    parser.add_argument('--prefetch', type=int, choices=(0, 6), default=0)
     args = parser.parse_args()
+    if args.prefetch:
+        from torch.utils.data import DataLoader
+        from scripts.emotic.d9_tenfold_prefetch import PrefetchedLoader
+        def loader(*a, **kw):
+            return PrefetchedLoader(DataLoader(*a, **kw), args.prefetch)
+        training.DataLoader = loader
+        print('GPU input lookahead batches:', args.prefetch, flush=True)
     if tuple(TASK_SIZES) != tuple(SCHEDULES[args.protocol]):
         raise ValueError('Use the isolated d9_stack_protocol entry point to install the requested schedule')
     if args.action == 'train' and not args.arm:

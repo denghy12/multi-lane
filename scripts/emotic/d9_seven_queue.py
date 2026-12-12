@@ -26,7 +26,7 @@ def slot(mode):
         with mutex:
             free = subprocess.check_output(['nvidia-smi', '--query-gpu=memory.free',
                                             '--format=csv,noheader,nounits'], text=True).splitlines()
-            eligible = [g for g in GPU if active[g] < 3 and int(free[g]) >= (8704 if mode == 'formal' else 6000)
+            eligible = [g for g in GPU if active[g] < 3 and int(free[g]) >= (8256 if mode == 'formal' else 6000)
                         and time.monotonic() - last[g] > (35 if mode == 'formal' else 2)]
             if eligible:
                 g = min(eligible, key=lambda j: (active[j], last[j]))
@@ -56,7 +56,8 @@ def branch(protocol, mode, arm):
     name = 'full' if arm is None else f'fold{arm}'
     with slot(mode) as gpu:
         if not (out/'branches'/name/'training_complete.json').exists():
-            run(protocol, mode, name, gpu, 'train', 'train', '--arm', name, '--mode', mode, '--root', out)
+            run(protocol, mode, name, gpu, 'train', 'train', '--arm', name, '--mode', mode, '--root', out,
+                '--prefetch', 6 if mode == 'formal' else 0)
         extra = [] if arm is None else ['--fold', arm]
         run(protocol, mode, name, gpu, 'io', '--out', out, '--phase', 'train', *extra)
 
