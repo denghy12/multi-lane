@@ -1,3 +1,7 @@
+## 2026-12-12 学习每人每种情绪是否接受图文修正
+
+在独立 Linux 工作树运行 bash scripts/emotic/run_d9_learn_accept.sh，核对冻结模型和训练名单，按最终 Validation mAP 在全开与六种方法中锁定，再评估 Test。
+
 ## 2026-12-12 按人物和情绪开关图文修正的事后诊断
 
 核验开关全开能重放 33.8967，先检查小样本和 Validation，后做 Test。诊断文件保存在 logs 和 output 下的 d9_accept_oracle/seed1，不用于拟合或模型选优。
