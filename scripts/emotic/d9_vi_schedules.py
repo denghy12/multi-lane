@@ -1,4 +1,4 @@
-"""Strict sevenfold text correction on the three archived EMOTIC schedules."""
+"""Strict sevenfold text correction on archived or freshly trained EMOTIC schedules."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
@@ -55,16 +55,17 @@ def holdout_map(manifest):
 
 
 class Run:
-    def __init__(self, protocol):
+    def __init__(self, protocol, mode='formal'):
+        self.mode = mode
         self.protocol = protocol
-        self.src = SOURCE/protocol/'formal'
+        self.src = SOURCE/protocol/mode
         self.out = ROOT/protocol
         self.seal = read(self.src/'validation_seal.json')
         self.folds = self.signed('folds.json')
         self.manifest = read(self.folds)
         m = self.manifest
         if (m['protocol'] != protocol or tuple(m['task_sizes']) != SIZES[protocol]
-                or m['mode'] != 'formal' or m['seed'] != 1 or m['n_folds'] != 7):
+                or m['mode'] != mode or m['seed'] != 1 or m['n_folds'] != 7):
             raise ValueError('Wrong source schedule')
         self.slots = holdout_map(m)
         self.tasks = range(len(SIZES[protocol]))
@@ -83,7 +84,7 @@ class Run:
         if (info['protocol'] != self.protocol or info['split'] != split or info['fold'] != fold
                 or info['folds_sha256'] != sha256_file(self.folds) or meta['task'] != task
                 or meta['class_indices'] != columns(self.protocol, task)
-                or meta['view_order'] != ['full','person','face'] or info['smoke']):
+                or meta['view_order'] != ['full','person','face'] or info['smoke'] != (self.mode == 'smoke')):
             raise ValueError(f'Capture mismatch {path}')
         digest = meta['sha256']
         if split == 'train':
@@ -121,7 +122,9 @@ class Run:
         teacher.inputs(data, 'align', 'train')
         ids = data['ids']
         order = {p:i for i,p in enumerate(ids)}
-        slots = np.array([self.slots[group_key(p,'train')] for p in ids])
+        slots = np.array([self.slots.get(group_key(p,'train'), -1) for p in ids])
+        if self.mode == 'formal' and (slots < 0).any():
+            raise ValueError('Missing formal fold assignment')
         np.testing.assert_array_equal(np.repeat(data['image_ids'],data['counts']),
                                       [group_key(p,'train') for p in ids])
         if len(order) != len(ids):
@@ -148,7 +151,7 @@ class Run:
                               classes=[CLASS_ORDER[i] for i in columns(self.protocol,t)]))
             print('Verified seven folds', self.protocol, audit[-1], flush=True)
         write_json(self.out/'audit.json', dict(tasks=audit, folds_sha256=sha256_file(self.folds),
-                   seed=1, step=STEP, teacher=teacher.TRAINING, gate_steps=100))
+                   seed=1, step=STEP, teacher=teacher.TRAINING, gate_steps=5 if self.mode == 'smoke' else 100))
 
     def corrected(self, stage, model, heads, q):
         # Correct all visible people before pooling, restrict loss/readout to original rows.
@@ -181,7 +184,7 @@ class Run:
             ready.reference[people] = p.reference[rows]
             seen[images] += 1
         np.testing.assert_array_equal(seen, np.ones_like(seen))
-        hist = gates.train_prepared(ready, model, full.targets, 100)
+        hist = gates.train_prepared(ready, model, full.targets, 5 if self.mode == 'smoke' else 100)
         dest = self.out/'fit'/f'task{task}.pt'
         save_atomic(dest, model.state_dict())
         write_json(dest.with_suffix('.json'), dict(task=task, history=hist, sha256=sha256_file(dest)))

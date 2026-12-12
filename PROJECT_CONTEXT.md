@@ -1,3 +1,7 @@
+## 2026-12-13 EMOTIC 26 类联合训练
+
+独立分支 codex/d9-joint26-vi 基于 6453638，沿用 b6506a4 的原图七折视觉训练。26 类同一任务，seed 1，GPU 0 全 TRAIN，GPU 1 至 7 各一折，CPU 并行训练图文模型。新入口 bash scripts/emotic/run_d9_joint26_vi.sh，先单测和小规模 Validation，正式训练 30 轮后对比修正前后结果。日志和产物在 logs、output 下的 d9_joint26_vi/seed1，逐阶段检查通过后再启动下一阶段。
+
 ## 2026-12-12 三种增量划分的图文修正
 
 codex/d9-vi-schedules 基于 fbd089f，复用各自七折与全量三路视觉归档及 CLIP 特征。B10-C4、B6-C5、B8-C6 分别 5、5、4 阶段，seed 1。图文映射增加 0.1 倍标签监督，软目标修正步长 0.003，同一任务原监督名单，禁止增加全零人物。入口 bash scripts/emotic/run_d9_vi_schedules.sh，先核对逐折名单、原始预测及小规模训练，再重训图文模型和门控，Validation 封存后 Test。结果与日志在 output、logs 的 d9_vi_schedules/seed1 目录。
