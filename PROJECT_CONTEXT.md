@@ -2296,3 +2296,5 @@ Branch codex/emotic-heatmaps. B8-C6 seed 1, task 3. Read-only inference on store
 Selector checks and unmasked replay passed on val/test smoke. Render with scripts.emotic.paper_figures, retaining identical scales across the three attribution columns and labeling any separate difference scale.
 
 Test scan complete (50 images, 10,095 windows). Maximum probability errors against archives by method: 0.00308 / 0.00247 / 0.00191 or less. Pilot render needs RGB export for JPEG. Inspect pair 00, unreliable face 21 and failure 34.
+
+Final panels and commands in docs/paper_heatmaps.md. Val checked on 4 images. Test selector 03/06/28, attribution 00.1/00.0/21/13/49, alternative Affection and missed Happiness. Keep common scales for same-photo pairs. Qualitative only.

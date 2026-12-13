@@ -102,7 +102,7 @@ def original(ax,d):
 
 def write(fig,dest):
     for suffix in ['pdf','png']:
-        fig.savefig(str(dest)+'.'+suffix,dpi=300,bbox_inches='tight',pad_inches=.09)
+        fig.savefig(str(dest)+'.'+suffix,dpi=300 if suffix=="png" else 150,bbox_inches='tight',pad_inches=.09)
     plt.close(fig)
     with Image.open(str(dest)+'.png') as img:
         img.thumbnail((1450,1500))
@@ -113,8 +113,13 @@ def text(fig,x,y,s,sz=11,weight='normal',color=INK):
     fig.text(x,y,s,fontsize=sz,fontweight=weight,ha='center',va='center',color=color)
 
 
-def draw(split, codes, att=False, difference=False):
+def draw(split, codes, att=False, difference=False, alternative=False):
     data = [load(split,c) for c in codes]
+    # Use one scale even across repeated rows of the same source photograph.
+    for d in data:
+        peers = [q for q in data if q['ids'][0] == d['ids'][0]]
+        for k in ('scale','diff_scale'):
+            d[k] = max(q[k] for q in peers)
     labels = (['Target person','Full','Person','Face'] if att else
               ['Target person','MULTI-LANE','Visual Fusion','Ours']+(['Ours − Visual'] if difference else [])+['GT'])
     widths = np.ones(len(labels))
@@ -140,8 +145,10 @@ def draw(split, codes, att=False, difference=False):
                 mid = y+.55*row/height
                 text(fig,x,mid+.15/height,name,11,'bold')
                 text(fig,x,mid-.13/height,'Labeled' if positive else 'Unlabeled',10)
-                if positive and d['score'][2] < .5:
+                if positive and d['score'][2] <= .5:
                     text(fig,x,mid-.41/height,'Miss @ 0.5',10,'bold',RED)
+                if not positive and d['score'][2] > .5:
+                    text(fig,x,mid-.41/height,'FP @ 0.5',10,'bold',RED)
                 continue
             ax = fig.add_axes([x-widths[k]/2+.004,y+.33/height,widths[k]-.008,(row-.38)/height])
             ax.set_axis_off()
@@ -149,7 +156,7 @@ def draw(split, codes, att=False, difference=False):
                 original(ax,d)
                 txt = name if att else 'Target '+chr(65+i)
                 if not att and not d['flags'][j]:
-                    txt += ' · No face input'
+                    txt += ' · Face off'
                 text(fig,x,y+.17/height,txt,10,'bold')
             elif k>len(renders):
                 ax.text(.5,.53,'Unavailable',transform=ax.transAxes,ha='center',fontsize=13,color='#597083')
@@ -171,7 +178,9 @@ def draw(split, codes, att=False, difference=False):
         text(fig,.5,.28/height,'Red indicates a drop after blurring      •      Blue indicates a rise      •      Same logit scale across the three models per row',10)
         if difference:
             text(fig,.5,.065/height,'The last heatmap shows the difference in occlusion effects on a separate scale.',9)
-    dest = ROOT/('selector' if att else ('attribution_delta' if difference else 'attribution'))
+    folder = ROOT/'alternative' if alternative else ROOT
+    folder.mkdir(exist_ok=True,parents=True)
+    dest = folder/('selector' if att else ('attribution_delta' if difference else 'attribution'))
     write(fig,dest)
     dest.with_suffix('.json').write_text(json.dumps(notes,indent=2))
 
@@ -179,6 +188,7 @@ def draw(split, codes, att=False, difference=False):
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--split',default='test')
+    parser.add_argument('--alternative',action='store_true')
     parser.add_argument('--contact',action='store_true')
     parser.add_argument('--selector',nargs='+')
     parser.add_argument('--attribution',nargs='+')
@@ -188,5 +198,5 @@ if __name__=='__main__':
     if args.selector:
         draw(args.split,args.selector,True)
     if args.attribution:
-        draw(args.split,args.attribution)
-        draw(args.split,args.attribution,difference=True)
+        draw(args.split,args.attribution,alternative=args.alternative)
+        draw(args.split,args.attribution,difference=True,alternative=args.alternative)
