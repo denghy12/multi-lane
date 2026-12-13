@@ -4014,3 +4014,7 @@ V2 smoke matched archived Test scores. Render native Selector maps and positive 
 V2 completed 360 unmodified Selector candidates per split and 50 Test baseline replays. Add 12 matched Test cases from the Selector set in v2/test/extra, keeping the original 50 intact.
 
 V2 complete. Captured 360 images in each split. Replayed 4 Validation cases and 62 Test image-class pairs (61 images, 12,364 windows). Five-model maximum Test discrepancy below 0.0031. Verified exported panels and synced results locally.
+
+## 2026-12-13 · Three-view example search
+
+Inspect task-level Selector reads from the existing B8-C6 seed 1 deployment for reliable faces. Rank by Full spatial spread and localized Person/Face peaks in output/paper_heatmaps/v3. No fitting. Visual review required for gestures. Keep V2 intact.
