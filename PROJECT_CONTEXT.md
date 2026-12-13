@@ -2314,3 +2314,5 @@ V2 final figures use Test selectors 327/169/067/071 and comparisons 50/21/55/57.
 Inspect task-level Selector reads from the existing B8-C6 seed 1 deployment for reliable faces. Rank by Full spatial spread and localized Person/Face peaks in output/paper_heatmaps/v3. No fitting. Visual review required for gestures. Keep V2 intact.
 
 V3 captures verified on 1,460 Validation and 3,261 Test people with reliable faces. Render selected photo-task pairs using a common linear weight normalization within each row.
+
+V3 Test main panel uses 3152-0 and 1525-1. Within-row shared scale and checks documented in docs/paper_heatmaps_v2.md.

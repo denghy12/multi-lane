@@ -52,3 +52,25 @@ done
 ```
 
 正式运行按方法分配四块设备，extra 使用 --workers 4 和从 0 到 3 的 --worker 分片，结果等价于以上单卡顺序运行。
+
+## V3 · 场景、动作与表情
+
+保持第 10 层、全部 Selector、各分支实际输入和任务不变。先按可靠人脸筛选，在每个有正标注的任务上比较 196 个空间权重的归一化熵、最高权重及热点位置。人脸框和眼口关键点仅用于对候选排序，最终人工核对动作。每行三路使用同一个最大权重，不重绘热点。Full 更分散只是所选例子的现象，不能推断为模型的普遍规律。训练和测试指标不变。
+
+Test 主图选取 3152-0 和 1525-1，完整画面跨多个区域响应，人物视图突出举手和挥拍，面部视图突出眼口附近。第一行的 Full 在画面边缘也有热点。第二行的 Person 在背景边缘同样有响应。不能把全部亮点解释为情绪证据。每路权重最高的五个 patch 之和分别为 27.8% / 41.3% / 31.1% 和 23.3% / 31.2% / 35.3%。这些值只衡量空间集中度。
+
+**Suggested caption**
+
+Selector attention across three views of the same person. In these examples, the full view shows dispersed responses, the person crop highlights a raised hand or a swinging arm, and the face crop highlights the eyes or mouth. The three views share a color scale within each row.
+
+在上文环境中执行以下命令。输出位于 `output/paper_heatmaps/v3/`，两行主图名为 main，三行扩展图为 selector，备选图为 alternate。编号由人物行号和任务号组成。
+
+```bash
+"$py" -m scripts.emotic.paper_view_search val --smoke >"$l/v3_smoke.log" 2>&1
+for split in val test; do
+  "$py" -m scripts.emotic.paper_view_search "$split" --capture >"$l/v3_$split.log" 2>&1
+done
+"$py" -m scripts.emotic.paper_view_search test --name main --ids 3152-0 1525-1
+"$py" -m scripts.emotic.paper_view_search test --ids 3152-0 1525-1 0793-1
+"$py" -m scripts.emotic.paper_view_search test --name alternate --ids 3134-0 2015-0 2168-0
+```

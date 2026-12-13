@@ -1653,3 +1653,5 @@ Ready for the supervisor discussion. Keep per-map normalization in the caption, 
 Inspect task-level Selector reads from the existing B8-C6 seed 1 deployment for reliable faces. Rank by Full spatial spread and localized Person/Face peaks in output/paper_heatmaps/v3. No fitting. Visual review required for gestures. Keep V2 intact.
 
 V3 captures verified on 1,460 Validation and 3,261 Test people with reliable faces. Render selected photo-task pairs using a common linear weight normalization within each row.
+
+Use the two-row V3 main figure for discussion. Retain the three-row and alternative exports for selection. No further training needed.

@@ -4020,3 +4020,5 @@ V2 complete. Captured 360 images in each split. Replayed 4 Validation cases and 
 Inspect task-level Selector reads from the existing B8-C6 seed 1 deployment for reliable faces. Rank by Full spatial spread and localized Person/Face peaks in output/paper_heatmaps/v3. No fitting. Visual review required for gestures. Keep V2 intact.
 
 V3 captures verified on 1,460 Validation and 3,261 Test people with reliable faces. Render selected photo-task pairs using a common linear weight normalization within each row.
+
+V3 screened 4,897 val and 8,697 test person-task pairs. All spatial sums checked. Matched panels keep the same task across branches. No new performance estimates.
