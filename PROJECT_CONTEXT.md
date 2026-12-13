@@ -2288,3 +2288,7 @@ EMOTIC。当前工作分支以最初的 `feature/clip-vit-b16` 代码为基线�
   scale0.1/ReLU/independent、main BCE+Adapter ASL9.8/0/0.05、AMP/TF32、无checkpoint。
 - 本分支新增test Face manifest、固定三视图审计融合器及三GPU launcher。完整说明见
   `docs/fixed_three_view_seed012_test.md`。
+
+## 2026-12-13 · EMOTIC qualitative inspection
+
+Branch codex/emotic-heatmaps. B8-C6 seed 1, task 3. Read-only inference on stored checkpoints. Validate Selector reads and occlusion logits against archived scores before selecting examples. No training or new benchmark result. See scripts/emotic/paper_heatmaps.py.

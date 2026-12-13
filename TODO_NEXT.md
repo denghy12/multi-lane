@@ -1627,3 +1627,7 @@ VOC 对照实验，不应在现阶段合并到 `main`。
     本轮停止，不继续扩大MLP、不放宽门槛。结果/192份gate states/日志已同步并通过哈希审计。
 58. 若未来继续研究，另立阶段处理小样本calibration泛化和当前task更新对旧类排序的影响；当前保留
     固定Full0.80/Person0.20。不将未胜出的门控或validation指标描述为正式test新冠军。
+
+## 2026-12-13 · EMOTIC qualitative inspection
+
+Branch codex/emotic-heatmaps. B8-C6 seed 1, task 3. Read-only inference on stored checkpoints. Validate Selector reads and occlusion logits against archived scores before selecting examples. No training or new benchmark result. See scripts/emotic/paper_heatmaps.py.

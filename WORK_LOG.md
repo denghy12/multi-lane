@@ -3994,3 +3994,7 @@ CLIP patch concat: 32.8635/39.8831/47.0667/20.2515
   ddp环境执行。
 - 服务器首轮150项完整单测有149项通过；唯一失败是新增测试对float32归一化和采用了过严的7位
   十进制断言，实际为`0.99999994`。生产融合逻辑无误，测试容差修正为6位后重新执行全量测试。
+
+## 2026-12-13 · EMOTIC qualitative inspection
+
+Branch codex/emotic-heatmaps. B8-C6 seed 1, task 3. Read-only inference on stored checkpoints. Validate Selector reads and occlusion logits against archived scores before selecting examples. No training or new benchmark result. See scripts/emotic/paper_heatmaps.py.
