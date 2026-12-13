@@ -8,7 +8,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 from scipy.special import expit
 
 ROOT = Path('output/paper_heatmaps')
@@ -106,7 +106,7 @@ def write(fig,dest):
     plt.close(fig)
     with Image.open(str(dest)+'.png') as img:
         img.thumbnail((1450,1500))
-        img.save(str(dest)+'_preview.jpg',quality=95)
+        img.convert('RGB').save(str(dest)+'_preview.jpg',quality=95)
 
 
 def text(fig,x,y,s,sz=11,weight='normal',color=INK):
@@ -140,13 +140,17 @@ def draw(split, codes, att=False, difference=False):
                 mid = y+.55*row/height
                 text(fig,x,mid+.15/height,name,11,'bold')
                 text(fig,x,mid-.13/height,'Labeled' if positive else 'Unlabeled',10)
+                if positive and d['score'][2] < .5:
+                    text(fig,x,mid-.41/height,'Miss @ 0.5',10,'bold',RED)
                 continue
             ax = fig.add_axes([x-widths[k]/2+.004,y+.33/height,widths[k]-.008,(row-.38)/height])
             ax.set_axis_off()
             if k==0:
                 original(ax,d)
                 txt = name if att else 'Target '+chr(65+i)
-                text(fig,x,y+.17/height,txt,11,'bold')
+                if not att and not d['flags'][j]:
+                    txt += ' · No face input'
+                text(fig,x,y+.17/height,txt,10,'bold')
             elif k>len(renders):
                 ax.text(.5,.53,'Unavailable',transform=ax.transAxes,ha='center',fontsize=13,color='#597083')
                 ax.text(.5,.41,'Face excluded',transform=ax.transAxes,ha='center',fontsize=10,color='#597083')
@@ -162,9 +166,9 @@ def draw(split, codes, att=False, difference=False):
                           logit_scale=float(d['scale']),difference_scale=float(d['diff_scale']),
                           windows=len(d['boxes'])))
     if att:
-        text(fig,.5,.22/height,'Selector weights at layer 10   ·   Dark to bright: low to high   ·   Shared scale within each row',10)
+        text(fig,.5,.22/height,'Selector weights at layer 10   ·   Brightness indicates weight   ·   Shared scale within each row',10)
     else:
-        text(fig,.5,.28/height,'Red: score falls after blurring      •      Blue: score rises after blurring      •      Same logit scale across the three models per row',10)
+        text(fig,.5,.28/height,'Red indicates a drop after blurring      •      Blue indicates a rise      •      Same logit scale across the three models per row',10)
         if difference:
             text(fig,.5,.065/height,'The last heatmap shows the difference in occlusion effects on a separate scale.',9)
     dest = ROOT/('selector' if att else ('attribution_delta' if difference else 'attribution'))
