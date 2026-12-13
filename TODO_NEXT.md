@@ -1631,3 +1631,5 @@ VOC 对照实验，不应在现阶段合并到 `main`。
 ## 2026-12-13 · EMOTIC qualitative inspection
 
 Branch codex/emotic-heatmaps. B8-C6 seed 1, task 3. Read-only inference on stored checkpoints. Validate Selector reads and occlusion logits against archived scores before selecting examples. No training or new benchmark result. See scripts/emotic/paper_heatmaps.py.
+
+Selector checks and unmasked replay passed on val/test smoke. Render with scripts.emotic.paper_figures, retaining identical scales across the three attribution columns and labeling any separate difference scale.
