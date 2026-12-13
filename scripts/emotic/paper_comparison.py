@@ -185,20 +185,53 @@ def scan(split,limit,smoke):
         print('selector',split,start,len(records),flush=True)
 
 
+EXAMPLES = (327,169,67,71,45,152,250,63,181,178,134,86)
+
+
+@torch.no_grad()
+def extra(split,worker,workers):
+    from multi_lane.track_a import runner
+    runner.TASK_SIZES = SCHEDULE
+    from scripts.emotic import d9_full_train_oof_partition as partition
+    partition.FOLDS = 7
+    from scripts.emotic import d9_vi_schedules as vs, paper_heatmaps as source
+    source.runner,source.vs = runner,vs
+    dest = DEST/split/'extra'
+    dest.mkdir(parents=True,exist_ok=True)
+    with np.load(ROOT/'b8c6'/f'{split}_predictions/task3.npz') as data:
+        archive = dict(data)
+    cases = {}
+    for i in range(worker,len(EXAMPLES),workers):
+        code = EXAMPLES[i]
+        with np.load(DEST/split/'selector'/f'{code:03d}.npz') as d:
+            pid = str(d['person'])
+            cases[50+i] = dict(person=pid,image=pid.partition('#person=')[0],
+                               emotion=list(runner.CLASS_ORDER).index(str(d['name'])))
+    ref = source.baseline_ref() if split=='test' else None
+    engine = source.Engine(split,[item['image'] for item in cases.values()])
+    for i,case in cases.items():
+        engine.case(case,archive,ref,.08,False,dest/f'run_{i:02d}.npz')
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('method',choices=['l3a','krt','cocoer_ft','selector'])
+    p.add_argument('method',choices=['l3a','krt','cocoer_ft','selector','extra'])
     p.add_argument('split',choices=['val','test'])
     p.add_argument('--limit',type=int,default=240)
     p.add_argument('--smoke',action='store_true')
     p.add_argument('--ids',nargs='+',type=int)
+    p.add_argument('--worker', type=int, default=0)
+    p.add_argument('--workers', type=int, default=1)
     args = p.parse_args()
     torch.set_num_threads(1)
     torch.manual_seed(1)
-    if args.method=='selector':
+    if args.method=='extra':
+        extra(args.split,args.worker,args.workers)
+    elif args.method=='selector':
         scan(args.split,4 if args.smoke else args.limit,args.smoke)
     else:
         files = sorted((OUT/args.split).glob('run_*.npz'))
+        files += sorted((DEST/args.split/'extra').glob('run_*.npz'))
         if args.ids:
             files = [f for f in files if int(f.stem.split('_')[-1]) in args.ids]
         assert files

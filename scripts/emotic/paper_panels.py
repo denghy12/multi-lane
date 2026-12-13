@@ -66,7 +66,8 @@ def rank(d):
 def comparison(split,code,common=False):
     idx,_,row = code.partition('.')
     name = f'run_{int(idx):02d}.npz'
-    with np.load(OUT/split/name) as f:
+    root = OUT/split if int(idx)<50 else DEST/split/'extra'
+    with np.load(root/name) as f:
         d = dict(f)
     j = int(row) if row else int(d['target'])
     raw = []
