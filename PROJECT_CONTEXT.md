@@ -2316,3 +2316,7 @@ Inspect task-level Selector reads from the existing B8-C6 seed 1 deployment for 
 V3 captures verified on 1,460 Validation and 3,261 Test people with reliable faces. Render selected photo-task pairs using a common linear weight normalization within each row.
 
 V3 Test main panel uses 3152-0 and 1525-1. Within-row shared scale and checks documented in docs/paper_heatmaps_v2.md.
+
+## Three-view display update
+
+Render V3 Test 3152-0 and 1525-1 with shared Gaussian interpolation via --sigma in patch units. Original reads, entropy and scores stay intact. Zero retains previous rendering. Preserve main.* and compare two separate exports.

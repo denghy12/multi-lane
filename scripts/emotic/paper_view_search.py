@@ -123,7 +123,21 @@ def rank(data,ids,targets,scores,rows,maps):
     return sorted(result,key=lambda x:-x['quality'])
 
 
-def panel(data,rows,maps,m):
+def display_field(weights, sigma, size=224):
+    """Draw each patch's mass with the same Gaussian kernel, in patch units."""
+    if sigma == 0:
+        return weights
+    if not np.isfinite(sigma) or sigma < 0:
+        raise ValueError('Expected a nonnegative finite sigma')
+    n = weights.shape[-1]
+    centers = (np.arange(size)+.5)*n/size
+    distance = centers[:,None]-(np.arange(n)+.5)
+    kernel = np.exp(-.5*(distance/sigma)**2)
+    # Only interpolate the spatial dimensions. All three views share the display scale.
+    return kernel @ weights @ kernel.T
+
+
+def panel(data,rows,maps,m,sigma=0.):
     from scripts.emotic.paper_panels import heat
     i,t = map(int,m['id'].split('-'))
     r = rows[i]
@@ -131,7 +145,7 @@ def panel(data,rows,maps,m):
     pixel = pixels(data,ims)
     rgb = pixel.permute(0,2,3,1).numpy()*runner.CLIP_IMAGE_STD+runner.CLIP_IMAGE_MEAN
     rgb = np.uint8(np.clip(rgb*255+.5,0,255))
-    a = maps[i,t]
+    a = display_field(maps[i,t],sigma,rgb.shape[1])
     return [np.array(ims[0])]+[heat(im,w,a.max()) for im,w in zip(rgb,a)],data.body_bboxes[r]
 
 
@@ -162,6 +176,7 @@ def main():
     p.add_argument('--ids',nargs='+')
     p.add_argument('--name',default='selector')
     p.add_argument('--labels',action='store_true')
+    p.add_argument('--sigma',type=float,default=0.,help='Display only, in patch units. Zero keeps bilinear rendering.')
     args = p.parse_args()
     runner.TASK_SIZES = SCHEDULE
     from scripts.emotic import d9_full_train_oof_partition as partition
@@ -187,7 +202,9 @@ def main():
             m = by_id[key]
             idx,task = map(int,key.split('-'))
             assert ids[idx]==m['person'] and m['task']==task
-            views,box = panel(data,rows,maps,m)
+            views,box = panel(data,rows,maps,m,args.sigma)
+            if args.sigma:
+                m = dict(m,display_sigma_patches=args.sigma,statistics='original weights')
             batch.append((views,box,m))
         render_panels(batch,('Original','Full','Person','Face'),folder/args.name,
                       att=True,clean=True,show_names=args.labels)

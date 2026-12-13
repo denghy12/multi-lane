@@ -74,3 +74,14 @@ done
 "$py" -m scripts.emotic.paper_view_search test --ids 3152-0 1525-1 0793-1
 "$py" -m scripts.emotic.paper_view_search test --name alternate --ids 3134-0 2015-0 2168-0
 ```
+
+### 连续显示版本
+
+用 --sigma 指定统一的高斯核标准差，单位为 patch。每个 patch 的中心作为核中心，权重作为振幅，在输出网格上求和，每行共用最大值映射颜色。原图不变，统计量保留原始值。平滑后的覆盖范围仅供展示，不能解释为实测区域大小。
+
+```bash
+"$py" -m scripts.emotic.paper_view_search test --ids 3152-0 1525-1 --sigma 0.85 --name smooth
+"$py" -m scripts.emotic.paper_view_search test --ids 3152-0 1525-1 --sigma 1.15 --name broad
+```
+
+Caption note: Selector weights are interpolated with a Gaussian kernel for display, using a shared color scale across the three views in each row.
