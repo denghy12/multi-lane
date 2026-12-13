@@ -6,7 +6,7 @@
 
 `selector` 展示第 10 层的 Selector。第一行看两个互动人物、目标人物和张开的嘴。第二行看电话与面部表情。第三行看打哈欠时的嘴和眼部。第四行看遮住脸时保留的人物动作。N/A 表示独立人脸分支未启用。
 
-**Suggested caption**  
+### Suggested caption
 Selector attention across full images, person crops and face crops. The green box marks the target person. Warmer colors indicate higher relative attention within each view. N/A denotes an unavailable face crop.
 
 按情绪所属任务，取该任务所有 Selector 对图像 patch 的平均权重，去掉 CLS 后重新归一化。每个视图使用其真实输入坐标，包括中心裁切和留白。网格为 14 × 14，通过双线性插值显示。每幅图使用本图最大值归一化，不移动峰值，不选取单个注意力头，不按框抹去背景。情绪文字是标注示例，Selector 权重由该任务内多个类别共享。
@@ -15,7 +15,7 @@ Selector attention across full images, person crops and face crops. The green bo
 
 `comparison` 展示 L3A、KRT、CocoER-FT、MULTI-LANE 和加入图文修正的最终方法。第一行右侧人物张嘴，第二行右侧人物伸手，第三行多人相拥，最后一行有人趴在笔记本电脑旁。所示类别均为目标人物的正标注。所有百分数都是未遮挡推理的 sigmoid 分数，跨模型不保证校准一致。无分数版为 `comparison_clean`。同行统一 logit 色阶的核对版为 `comparison_shared`。
 
-**Suggested caption**  
+### Suggested caption
 Person-level occlusion sensitivity for four annotated emotions. Warm colors show where local blurring reduces the target logit. Maps are normalized separately to compare spatial patterns. Percentages show the original prediction scores.
 
 原图窗口边长为短边的 20%，步长约为 8%，模糊半径为短边的 4%。所有方法使用相同的原图窗口。人物和人脸几何信息保持不变，各方法沿用其原始预处理和架构。对窗口中心取 max(未遮挡 logit − 遮挡后 logit, 0)，按真实中心坐标双线性插值，边界采用最近中心值。深蓝包含零响应及负向变化，不表示模型完全忽略该处。逐图归一化只适合比较位置，同行统一色阶也受各模型 logit 尺度影响。遮挡响应不能证明因果推理或归因到单独模块。
