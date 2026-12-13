@@ -4012,3 +4012,5 @@ Revisit qualitative figures on the existing codex/emotic-heatmaps branch. Use ma
 V2 smoke matched archived Test scores. Render native Selector maps and positive occlusion responses via scripts.emotic.paper_panels. Keep matched-input, same-scale and clean variants, no Visual Fusion column.
 
 V2 completed 360 unmodified Selector candidates per split and 50 Test baseline replays. Add 12 matched Test cases from the Selector set in v2/test/extra, keeping the original 50 intact.
+
+V2 complete. Captured 360 images in each split. Replayed 4 Validation cases and 62 Test image-class pairs (61 images, 12,364 windows). Five-model maximum Test discrepancy below 0.0031. Verified exported panels and synced results locally.
