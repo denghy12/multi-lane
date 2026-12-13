@@ -138,6 +138,11 @@ def render(split,codes,kind,common=False,clean=False):
     att = kind=='selector'
     data = [(selector(split,c) if att else comparison(split,c,common)) for c in codes]
     labels = VIEWS if att else LABELS
+    suffix = '_shared' if common else '_clean' if clean and not att else ''
+    render_panels(data, labels, DEST/(kind+suffix), att=att, clean=clean)
+
+
+def render_panels(data, labels, dest, *, att=False, clean=False, show_names=True):
     n = len(data)
     width = 2.3*len(labels)
     heights = [2.22 if att else min(2.24,2.26*im[0].shape[0]/im[0].shape[1]) for im,_,_ in data]
@@ -163,7 +168,7 @@ def render(split,codes,kind,common=False,clean=False):
                 for color,lw in [('#002833',2.5),('#37ffda',1.6)]:
                     ax.add_patch(Rectangle((l,t),r-l,b-t,fill=False,edgecolor=color,lw=lw))
             if att or clean:
-                if not k:
+                if not k and show_names:
                     ax.text(.04,.045,m['name'],transform=ax.transAxes,color='white',size=10,
                             va='bottom',bbox=dict(facecolor='#07172d',alpha=.86,pad=2,edgecolor='none'))
             else:
@@ -171,8 +176,6 @@ def render(split,codes,kind,common=False,clean=False):
                 fig.text(x,y-.125/height,label,ha='center',va='center',fontsize=11,
                          weight='bold' if k in (0,len(labels)-1) else 'normal')
         top += heights[i]+line
-    suffix = '_shared' if common else '_clean' if clean and not att else ''
-    dest = DEST/(kind+suffix)
     for ext,dpi in (('png',300),('pdf',155),('jpg',105)):
         fig.savefig(str(dest)+'.'+ext,dpi=dpi,bbox_inches='tight',pad_inches=.035)
     plt.close(fig)

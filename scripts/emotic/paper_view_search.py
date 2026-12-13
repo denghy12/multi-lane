@@ -159,6 +159,9 @@ def main():
     p.add_argument('--smoke',action='store_true')
     p.add_argument('--capture',action='store_true')
     p.add_argument('--count',type=int,default=120)
+    p.add_argument('--ids',nargs='+')
+    p.add_argument('--name',default='selector')
+    p.add_argument('--labels',action='store_true')
     args = p.parse_args()
     runner.TASK_SIZES = SCHEDULE
     from scripts.emotic import d9_full_train_oof_partition as partition
@@ -175,6 +178,20 @@ def main():
     with np.load(folder/'reads.npz') as raw:
         np.testing.assert_array_equal(raw['ids'],ids)
         maps = raw['attention']
+    if args.ids:
+        from scripts.emotic.paper_panels import render_panels
+        records = json.loads((folder/'ranking.json').read_text())
+        by_id = {r['id']:r for r in records}
+        batch = []
+        for key in args.ids:
+            m = by_id[key]
+            idx,task = map(int,key.split('-'))
+            assert ids[idx]==m['person'] and m['task']==task
+            views,box = panel(data,rows,maps,m)
+            batch.append((views,box,m))
+        render_panels(batch,('Original','Full','Person','Face'),folder/args.name,
+                      att=True,clean=True,show_names=args.labels)
+        return
     ranking = rank(data,ids,targets,scores,rows,maps)
     (folder/'ranking.json').write_text(json.dumps(ranking,indent=1))
     selected = [m for m in ranking if m['gap']>0 and m['ratio']>1]
