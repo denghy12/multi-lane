@@ -2302,3 +2302,5 @@ Final panels and commands in docs/paper_heatmaps.md. Val checked on 4 images. Te
 ## 2026-12-13 · Heatmaps v2
 
 Revisit qualitative figures on the existing codex/emotic-heatmaps branch. Use matched perturbations for KRT, L3A and CocoER-FT. Recheck unmasked scores and search the native three-view Selector across more examples. Keep the final model only in the proposed column. No fitting or new benchmark metrics.
+
+V2 smoke matched archived Test scores. Render native Selector maps and positive occlusion responses via scripts.emotic.paper_panels. Keep matched-input, same-scale and clean variants, no Visual Fusion column.
