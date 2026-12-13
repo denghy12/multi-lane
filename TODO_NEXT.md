@@ -1637,3 +1637,7 @@ Selector checks and unmasked replay passed on val/test smoke. Render with script
 Test scan complete (50 images, 10,095 windows). Maximum probability errors against archives by method: 0.00308 / 0.00247 / 0.00191 or less. Pilot render needs RGB export for JPEG. Inspect pair 00, unreliable face 21 and failure 34.
 
 Final panels and commands in docs/paper_heatmaps.md. Val checked on 4 images. Test selector 03/06/28, attribution 00.1/00.0/21/13/49, alternative Affection and missed Happiness. Keep common scales for same-photo pairs. Qualitative only.
+
+## 2026-12-13 · Heatmaps v2
+
+Revisit qualitative figures on the existing codex/emotic-heatmaps branch. Use matched perturbations for KRT, L3A and CocoER-FT. Recheck unmasked scores and search the native three-view Selector across more examples. Keep the final model only in the proposed column. No fitting or new benchmark metrics.
