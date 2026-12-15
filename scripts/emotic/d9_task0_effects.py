@@ -19,7 +19,7 @@ def ap(predictions, labels):
     index = np.argsort(predictions, axis=-1)[..., ::-1]
     y = np.take_along_axis(labels[None], index, axis=-1)
     rank = np.arange(1, y.shape[-1] + 1)
-    return 100 * (y.cumsum(-1) * y / rank).sum(-1) / (y.sum(-1) + 1e-8)
+    return 100 * (y.cumsum(-1) * y / rank).sum(-1) / (y.sum(-1, dtype=np.float64) + 1e-8)
 
 
 def contrasts(scores):
