@@ -20,6 +20,7 @@ K7 = Path("../multi-lane-main-d9-fold-count/output/d9_fold_count_eight/seed1/k7/
 REFERENCE = Path("../multi-lane-main-d9-eight-factors/output/d9_eight_factors/seed1/formal/000")
 INIT = Path("../multi-lane-main-d9-task0-factors/output/d9_task0_factors/seed1/init72/formal/000")
 VIEWS = ("full", "person", "face")
+CACHE_BATCH = 64
 
 
 def digest(values):
@@ -229,7 +230,7 @@ class Training:
         self.patches = torch.empty((3,n,196,768),device=device,dtype=torch.float16)
         self.faces = torch.empty((n,3,224,224),dtype=torch.uint8,device=device if self.depth else "cpu")
         self.person = np.empty((n,224,224,3),dtype=np.uint8)
-        loader = DataLoader(Evidence(s,self.rows),batch_size=64,num_workers=2,pin_memory=True,
+        loader = DataLoader(Evidence(s,self.rows),batch_size=CACHE_BATCH,num_workers=2,pin_memory=True,
                             prefetch_factor=1,generator=torch.Generator().manual_seed(1))
         print("Caching frozen training inputs",n,device,flush=True)
         start = 0
@@ -276,6 +277,31 @@ class Training:
             def columns(inputs):
                 return self.model(inputs,sample_branch_only=True,independent_branches=True)["all_columns"]
             one,two = columns(direct),columns(x)
+            if any(not torch.equal(one[v],two[v]) for v in VIEWS):
+                # A shuffled batch can include rows originally encoded in a
+                # shorter last batch. FP16 kernels can depend on batch shape.
+                # Reconstruct precisely that original batch, with no tolerance
+                # change. Non-tail rows must match direct encoding as before.
+                start = len(samples) // CACHE_BATCH * CACHE_BATCH
+                pos = torch.where(idx >= start)[0]
+                if not len(pos) or len(idx) != CACHE_BATCH:
+                    raise AssertionError("Mismatch outside a mixed cache batch")
+                keep = idx < start
+                for v in VIEWS:
+                    torch.testing.assert_close(one[v][keep],two[v][keep],rtol=0,atol=0)
+                tail = list(zip(*(samples[j] for j in range(start,len(samples)))))
+                branch = self.model.branches["person"]
+                blocks = list(branch.visual_encoder.transformer.resblocks)
+                for v,imgs in zip(VIEWS,tail):
+                    rebuilt = branch._sender_patches(torch.stack(imgs).cuda(),blocks,{8})[8]
+                    torch.testing.assert_close(rebuilt,self.patches[VIEWS.index(v),start:].cuda(),
+                                               rtol=0,atol=0)
+                    fresh = branch._sender_patches(direct["evidence_"+v],blocks,{8})[8].contiguous()
+                    fresh[pos] = rebuilt[idx[pos]-start]
+                    torch.testing.assert_close(fresh,x["sender_"+v],rtol=0,atol=0)
+                    direct["sender_"+v] = fresh
+                one = columns(direct)
+                print("Verified mixed cache batch",len(tail[0]),pos.tolist(),flush=True)
         for v in VIEWS:
             torch.testing.assert_close(one[v],two[v],rtol=0,atol=0)
         print("Fresh and cached sender logits identical",len(idx),flush=True)
