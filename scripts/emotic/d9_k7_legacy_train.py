@@ -189,9 +189,13 @@ class Training:
         branch = self.model.branches["person"]
         assert not any(p.requires_grad for p in branch.visual_encoder.parameters())
         blocks = list(branch.visual_encoder.transformer.resblocks)
-        device = "cuda" if self.depth else "cpu"
+        # The full deployment run has 2,300 more people than a fold.
+        # At depth zero move raw faces to host first, retaining GPU-resident
+        # features if we can still leave 8 GiB for a complete training step.
+        enough = torch.cuda.mem_get_info()[0] > 3*n*196*768*2 + 8*2**30
+        device = "cuda" if self.depth or enough else "cpu"
         self.patches = torch.empty((3,n,196,768),device=device,dtype=torch.float16)
-        self.faces = torch.empty((n,3,224,224),dtype=torch.uint8,device=device)
+        self.faces = torch.empty((n,3,224,224),dtype=torch.uint8,device=device if self.depth else "cpu")
         self.person = np.empty((n,224,224,3),dtype=np.uint8)
         loader = DataLoader(Evidence(s,self.rows),batch_size=64,num_workers=2,pin_memory=True,
                             prefetch_factor=1,generator=torch.Generator().manual_seed(1))
@@ -215,12 +219,14 @@ class Training:
         x,y = batch
         idx = x.pop("slot")
         flip = x.pop("flip")
-        if not self.patches.is_cuda:
+        if not self.depth:
             idx = idx.cpu()
             x = {k:v.cuda(non_blocking=True) for k,v in x.items()}
             y,flip = y.cuda(),flip.cuda()
         face = self.faces.index_select(0,idx).cuda().float()/255.
         x["face"] = torch.where(flip[:,None,None,None],face.flip(3),face)
+        if self.patches.is_cuda and not idx.is_cuda:
+            idx = idx.cuda()
         for i,v in enumerate(VIEWS):
             x["sender_"+v] = self.patches[i].index_select(0,idx).cuda()
         return x,y,idx
