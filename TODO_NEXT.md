@@ -1,3 +1,7 @@
+## 2026-12-15 八任务 Full 消融
+
+分支 codex/d9-eight-factors，基于 ab8f0f2。EMOTIC B5-C3，seed 1，单路 Full，无 Adapter，CLIP ViT-B/16，BCE legacy_full_zero，Adam 0.0125，wd 0，batch 64，workers 2，每任务余弦退火 30 轮。脚本 bash scripts/emotic/run_d9_eight_factors.sh 对 CLIP 标准化、组批与增强过程、训练精度三个开关做八组全组合。分别载入 ../multi-lane-main-d9-task0-factors/output/d9_task0_factors/seed1/formal 的各自 Task 0，重建历史取样顺序，按任务继续至 Task 7。原始 72 线程历史组另取八份原始权重重评。任务末统一按已学类别 FP16 评估 Validation 与 Test。短跑后再正式运行，输出 output/d9_eight_factors/seed1，日志 logs/d9_eight_factors/seed1。待核对归档、ID、标签、抽样像素及单项差值。
+
 ## 2026-12-15 无 Adapter 的 Task 0 小消融已完成
 
 Task 0 的三项全组合与初始化复核已完成。Test 四对精度对照全部上涨，Validation 仅一对上涨。若要继续归因，可先以当前无 Adapter 八任务 BF16 为参照，补一组保持初始化、组批、增强和评估一致的 FP16 加动态缩放训练，再做多种子复核。尚未启动。保留 31.3984 作为历史复现，模块增量以同流程 32.3182 为参照。报告见实验分支 exp/d9-task0-factors 的 `docs/d9_task0_factors_20261215.md`，数据见 `output/d9_task0_factors/seed1/`。
