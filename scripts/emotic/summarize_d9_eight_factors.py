@@ -12,6 +12,9 @@ def summarize(phase):
     n = 8 if phase == "formal" else 2
     rows = {a:[] for a in ARMS}
     errors = []
+    check_path = root/"readout_check.json"
+    readout = read(check_path) if check_path.exists() and n==8 else {}
+    differences = []
     for t in range(n):
         paths = {a:root/a/f"task{t}" for a in ARMS}
         for a, p in paths.items():
@@ -20,7 +23,14 @@ def summarize(phase):
             rows[a].append(row)
             for k, v in row["checks"].items():
                 if abs(v) > 1e-8:
-                    errors.append([a, t, k, v])
+                    # The original Task 0 saved GPU sigmoid. The official archived
+                    # endpoints and all eight stages here use CPU sigmoid.
+                    if k == "task0_delta" and all(
+                        readout.get(a+"_"+s,{}).get("cpu_reproduces_eight") and
+                        readout[a+"_"+s]["gpu_reproduces_task0"] for s in SPLITS):
+                        differences.append([a,t,k,v])
+                    else:
+                        errors.append([a, t, k, v])
         for split in SPLITS:
             with np.load(paths["000"]/(split+".npz")) as z:
                 ids, y = z["ids"], z["targets"]
@@ -34,9 +44,11 @@ def summarize(phase):
             assert all(len(h)==(30 if t==0 or n==8 else 1) for h in histories)
             for epoch in zip(*histories):
                 assert len({(e["order"],e["pixel_probe"]) for e in epoch}) == 1
-    report = dict(phase=phase, archive_differences=errors, stages=rows)
+    report = dict(phase=phase, archive_differences=errors, sigmoid_differences=differences, stages=rows)
     lines = ["# EMOTIC Full 单视图八任务消融" if n==8 else "# 仅流程短跑，不作正式结果",
              "", "三位编号依次为 CLIP 标准化、当前组批与增强、BF16。1 表示开。archive 为历史原权重重评。各阶段在全部已学类别上计算 mAP。", ""]
+    if differences:
+        lines.extend(["Task 0 旧短程实验在 GPU 上计算 sigmoid。本次统一与八任务归档一样在 CPU 上计算。已用同一份 logits 逐人复核两套概率，差异见 readout_check.json。",""])
     if errors:
         lines.extend(["**存在归档差异。须先复核 summary.json。**", ""])
     for s in SPLITS:

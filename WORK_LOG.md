@@ -1,5 +1,9 @@
 ## 2026-12-15 八任务 Full 消融
 
+八组及历史重评短跑通过。e83a4ee 在北京时间 10:17:01 启动正式八任务。原始与当前 Task 0 评分复现，另外 000、001、101 的 Test 与上轮 Task 0 记录最多差 0.0104212 点。上轮在 GPU 上计算 sigmoid，本轮统一沿用两个原始八任务端点的 CPU sigmoid。新增同一 logits 双读出验证，要求各自逐人精确复现两套概率方可单列此项差异。训练脚本与原始端点验证不变。
+
+## 2026-12-15 八任务 Full 消融
+
 分支 codex/d9-eight-factors，基于 ab8f0f2。EMOTIC B5-C3，seed 1，单路 Full，无 Adapter，CLIP ViT-B/16，BCE legacy_full_zero，Adam 0.0125，wd 0，batch 64，workers 2，每任务余弦退火 30 轮。脚本 bash scripts/emotic/run_d9_eight_factors.sh 对 CLIP 标准化、组批与增强过程、训练精度三个开关做八组全组合。分别载入 ../multi-lane-main-d9-task0-factors/output/d9_task0_factors/seed1/formal 的各自 Task 0，重建历史取样顺序，按任务继续至 Task 7。原始 72 线程历史组另取八份原始权重重评。任务末统一按已学类别 FP16 评估 Validation 与 Test。短跑后再正式运行，输出 output/d9_eight_factors/seed1，日志 logs/d9_eight_factors/seed1。待核对归档、ID、标签、抽样像素及单项差值。
 
 ## 2026-12-15 无 Adapter 的 Task 0 小消融已完成
