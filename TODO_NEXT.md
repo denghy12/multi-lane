@@ -1,5 +1,9 @@
 ## 2026-12-15 历史训练设置下七折图文融合
 
+分支 codex/d9-k7-legacy。预检确认初始化指纹 e7206ec1 与历史相同，Full 的 240 轮抽样顺序全部复现。新增八卡流水线 bash scripts/emotic/run_d9_k7_legacy.sh，按原 G 的图文教师逐任务核验，先做单测与八任务 smoke，再进入 formal。结果存至 output/d9_k7_legacy/seed1/correction/formal/b5legacy。
+
+## 2026-12-15 历史训练设置下七折图文融合
+
 用户要求按 31.3984 历史复现的训练设置重跑 33.8967 对应 G 组。分支 codex/d9-k7-legacy 基于 2627df6。EMOTIC B5-C3，seed 1，GPU 0 全量、1 至 7 分别为原七折。三路从 CLIP ViT-B/16 重新训练，72 线程初始化、关闭视觉输入标准化、Full 历史顺序和随机增强、FP16 动态缩放，人物与脸独立随机流。Adam lr 0.0125，Adapter 和跨视图 0.0004，主 BCE、Adapter ASL，wd 0，每任务 30 轮余弦，batch 64。保持 G 组原图划分、门控和独立图文教师不变，重训原始和修正两套门控。图文步长 0.003，训练 100 步。先验证分折、初始化、取样和冻结特征缓存，再跑八组；只缓存各自训练范围内的无标签冻结发送端特征，显存不足降低预取。输出 output/d9_k7_legacy/seed1，日志 logs/d9_k7_legacy/seed1。
 
 ## 2026-12-13 EMOTIC 26 类联合训练
