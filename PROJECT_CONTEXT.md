@@ -1,3 +1,9 @@
+## 2026-12-15 Task 0 无 Adapter 的训练差异小消融
+
+用户授权分解 31.3984 与 32.3182 的差异。独立分支 exp/d9-task0-factors 基于 db41557。限定 EMOTIC B5-C3、seed 1、Task 0 原图 Full，冻结 OpenAI CLIP ViT-B/16，10 selectors、10 prompts、5 层，BCE legacy_full_zero、Adam 0.0125、wd0、cosine 30轮、batch64、workers2。每组 5353 训练人物，评估 2285 Val、3142 Test，测试 FP16。三个开关分别是 CLIP 输入标准化、历史或当前联合数据随机过程、FP16 加动态缩放或 BF16。八组全组合，均独立从预训练构建，000/111 对照历史和当前归档，禁止将局部差异外推为八阶段归因。
+
+入口 bash scripts/emotic/run_d9_task0_factors.sh。预检核对原联合数据流、八组各两批训练和评估、配对一致性后，八卡各跑一组，先 Val 再 Test。输入 ../multi-lane-main/datasets/EMOTIC、../CODE_DDP/pretrained/clip/ViT-B-16.pt，旧参考 ../emotic_benchmark_runs、../multi-lane-main-d9-full-adapter-bce。输出 output/d9_task0_factors/seed1，日志 logs/d9_task0_factors/seed1。待验证历史端点复现、随机顺序与像素抽样一致性、训练跳步、12个单因素差值。原有实验与工作树保留。
+
 ## 2026-12-07 第一阶段 Full Adapter 的 BCE 对照
 
 在原 D9 保护三路训练中，Full 主模型沿用 BCE，只把 Full 的 Image-token Adapter 梯度从 ASL 切到 BCE。原版 seed1 Test 为 31.3984（历史训练流程），同流程 ASL 的 Full Test 为 32.6217。指标统一取 all 人物的 Full 输出。
