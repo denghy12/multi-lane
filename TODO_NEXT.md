@@ -1,5 +1,9 @@
 ## 2026-12-15 历史训练设置下七折图文融合
 
+首次流水线退出码 1。全量及 fold1、2、4、6 已完成；fold0、3、5 分别在 Task 3 完成 14、9、12 轮后出现持续非有限 FP16 梯度。检查三份断点的参数、优化器状态均有限，未评估正式 Test。原流程续跑，仅在连续 18 次失败后用原批及同一发送端缓存，以 FP32 分块累积梯度并检查有限性后更新一次，逐轮记录 fp32_replay_batches，保持模型和训练预算不变。检验七折齐全后再分析 Validation、Test。
+
+## 2026-12-15 历史训练设置下七折图文融合
+
 12 月 15 日八卡已在运行，保持当前训练进程。远端 multi-lane-main-d9-k7-legacy 分支 codex/d9-k7-legacy，检查 logs/d9_k7_legacy/seed1/exit.status、pipeline.log、formal/gpu*.log 以及 output/d9_k7_legacy/seed1/b5legacy/formal/branches/*/progress.json。GPU 0 早期两次显存不足已恢复。按首批轮速预算 17:40–18:10 完成，待最终核验。
 
 结束后确认 8 套模型各 8 任务、每任务 30 轮、每套共 13,950 次更新，核对跳步、重试、Validation 封存与 Test 最终 5,368 人。同步日志和指标到本地。查看 output/d9_k7_legacy/seed1/correction/formal/b5legacy/comparison.md 和 comparison.json，分别比较图文修正前后及相对原七折 G 的最终和八阶段平均 mAP。此次只跑 seed 1，历史单路 31.3984 与原七折 33.8967 的差值不能直接归给某一模块。

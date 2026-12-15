@@ -164,6 +164,31 @@ class Augmented(Dataset):
                     face_training_valid=bool(s.face_training_valid[j])),y
 
 
+def replay_gradients(model, x, y, classes, primary, adapters, opt):
+    """Retry only a failed step. Keep the same pixels, labels and optimizer batch."""
+    opt.zero_grad(set_to_none=True)
+    n = len(y)
+    valid = int(x['face_training_valid'].sum())
+    total = y.new_zeros(2)
+    # All examples and valid faces contribute at their original batch weight.
+    # Retain the immutable sender cache. Recompute the trainable paths in FP32.
+    with torch.autocast("cuda",enabled=False):
+        for start in range(0,n,8):
+            rows = slice(start,start+8)
+            piece = {k:(v[rows].float() if v.is_floating_point() else v[rows]) for k,v in x.items()}
+            out = model(piece,sample_branch_only=True,independent_branches=True)
+            _,bce,asl = training.losses(out,y[rows],piece['face_training_valid'],
+                                        n,valid,classes,protect_branches=True)
+            torch.autograd.backward(bce,inputs=primary,retain_graph=True)
+            torch.autograd.backward(asl,inputs=adapters)
+            total += torch.stack([bce.detach(),asl.detach()])
+    finite = [torch.isfinite(p.grad).all() for pg in opt.param_groups for p in pg['params']
+              if p.grad is not None]
+    if not finite or not torch.stack(finite).all() or not torch.isfinite(total).all():
+        raise FloatingPointError("Invalid FP32 replay: optimizer not stepped")
+    return total.unbind()
+
+
 class Training:
     def __init__(self, model, source, populations, args):
         init = torch.load(args.root.parent/"init.pt",map_location="cpu",weights_only=True)
@@ -267,6 +292,7 @@ class Training:
         torch.cuda.reset_peak_memory_stats()
         start = time.monotonic()
         seen, valid, reliable, retries = 0,0,0,0
+        replays = []
         losses = []
         ids = []
         pixels = hashlib.sha256()
@@ -293,7 +319,11 @@ class Training:
                     break
                 retries += 1
             else:
-                raise FloatingPointError("Persistent nonfinite FP16 gradient")
+                del outputs,bce,asl
+                bce,asl = replay_gradients(self.model,x,y,classes,primary,adapters,opt)
+                opt.step()
+                replays.append(len(losses)+1)
+                print("Recovered FP16 overflow using FP32 gradients",task,epoch,replays[-1],flush=True)
             losses.append((bce.item(),asl.item()))
             seen += n
             valid += n_valid
@@ -304,7 +334,7 @@ class Training:
             ref = self.expected[task][epoch-1]
             assert (order,probe)==(ref["order"],ref["pixel_probe"]), (task,epoch,order,probe)
         return dict(task=task,epoch=epoch,updates=len(losses),examples=seen,valid_face=valid,
-                    reliable_face=reliable,skipped=0,fp16_retries=retries,scale=scaler.get_scale(),
+                    reliable_face=reliable,skipped=0,fp32_replay_batches=replays,fp16_retries=retries,scale=scaler.get_scale(),
                     sampling=sampler.audit,order=order,pixel_probe=probe,
                     mean_batch_losses=dict(zip(("branch_bce_sum","adapter_asl_sum"),np.mean(losses,axis=0).tolist())),
                     seconds=time.monotonic()-start,peak_allocated_mib=torch.cuda.max_memory_allocated()/2**20)
