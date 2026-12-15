@@ -28,6 +28,7 @@ for phase in smoke formal; do
     if ((fail)); then echo "failed $phase"; exit 1; fi
     if [[ "$phase" == formal ]]; then
         CUDA_VISIBLE_DEVICES=0 "$py" -m scripts.emotic.d9_eight_check_readout
+        CUDA_VISIBLE_DEVICES=0 "$py" -m scripts.emotic.d9_eight_check_archive
     fi
     "$py" -m scripts.emotic.summarize_d9_eight_factors "$phase"
     echo "$phase passed $(date -Is)"

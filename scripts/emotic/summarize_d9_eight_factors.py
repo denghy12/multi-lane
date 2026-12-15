@@ -14,6 +14,8 @@ def summarize(phase):
     errors = []
     check_path = root/"readout_check.json"
     readout = read(check_path) if check_path.exists() and n==8 else {}
+    archive_path = root/"archive_check.json"
+    archive = read(archive_path) if archive_path.exists() and n==8 else []
     differences = []
     for t in range(n):
         paths = {a:root/a/f"task{t}" for a in ARMS}
@@ -23,11 +25,15 @@ def summarize(phase):
             rows[a].append(row)
             for k, v in row["checks"].items():
                 if abs(v) > 1e-8:
-                    # The original Task 0 saved GPU sigmoid. The official archived
-                    # endpoints and all eight stages here use CPU sigmoid.
+                    # The original Task 0 saved GPU sigmoid. The original 72-thread archive
+                    # also used GPU sigmoid. Current D9 uses CPU sigmoid.
                     if k == "task0_delta" and all(
                         readout.get(a+"_"+s,{}).get("cpu_reproduces_eight") and
                         readout[a+"_"+s]["gpu_reproduces_task0"] for s in SPLITS):
+                        differences.append([a,t,k,v])
+                    elif (a == "archive" and k == "test_delta" and len(archive)==8
+                          and archive[t]["cpu_mAP"] == row["scores"]["test"]
+                          and abs(archive[t]["cpu_mAP"]-archive[t]["gpu_mAP"]-v)<1e-9):
                         differences.append([a,t,k,v])
                     else:
                         errors.append([a, t, k, v])
@@ -48,7 +54,7 @@ def summarize(phase):
     lines = ["# EMOTIC Full 单视图八任务消融" if n==8 else "# 仅流程短跑，不作正式结果",
              "", "三位编号依次为 CLIP 标准化、当前组批与增强、BF16。1 表示开。archive 为历史原权重重评。各阶段在全部已学类别上计算 mAP。", ""]
     if differences:
-        lines.extend(["Task 0 旧短程实验在 GPU 上计算 sigmoid。本次统一与八任务归档一样在 CPU 上计算。已用同一份 logits 逐人复核两套概率，差异见 readout_check.json。",""])
+        lines.extend(["历史复现和上一轮 Task 0 在 GPU 上计算 sigmoid。本轮统一和当前八任务流程一样在 CPU 上计算。双读出核验见 readout_check.json 和 archive_check.json。",""])
     if errors:
         lines.extend(["**存在归档差异。须先复核 summary.json。**", ""])
     for s in SPLITS:
