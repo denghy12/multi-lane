@@ -1,5 +1,9 @@
 ## 2026-12-15 历史训练设置下七折图文融合
 
+单测发现显式传入 generator 的测试采样器与历史 DataLoader 使用不同的随机数路径。测试改为直接调用历史 shuffle=True 的 DataLoader，对照八任务 240 轮。历史训练顺序校验保留。
+
+## 2026-12-15 历史训练设置下七折图文融合
+
 分支 codex/d9-k7-legacy。预检确认初始化指纹 e7206ec1 与历史相同，Full 的 240 轮抽样顺序全部复现。新增八卡流水线 bash scripts/emotic/run_d9_k7_legacy.sh，按原 G 的图文教师逐任务核验，先做单测与八任务 smoke，再进入 formal。结果存至 output/d9_k7_legacy/seed1/correction/formal/b5legacy。
 
 ## 2026-12-15 历史训练设置下七折图文融合
