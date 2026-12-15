@@ -57,3 +57,10 @@ class LegacyTest(unittest.TestCase):
         with self.assertRaises(FloatingPointError):
             replay_gradients(m,x,y,classes,[m.a],[m.b],opt)
         self.assertFalse(opt.state)
+
+    def test_dynamic_scaling_floor(self):
+        from scripts.emotic.d9_k7_legacy_train import retry_at_scale
+        self.assertTrue(retry_at_scale(2.,1.))
+        self.assertFalse(retry_at_scale(1.,.5))
+        self.assertFalse(retry_at_scale(1.,1.))
+        self.assertFalse(retry_at_scale(1.,2.))

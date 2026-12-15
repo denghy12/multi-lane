@@ -164,6 +164,13 @@ class Augmented(Dataset):
                     face_training_valid=bool(s.face_training_valid[j])),y
 
 
+def retry_at_scale(previous, current):
+    # Never unscale a subnormal gradient using an infinite reciprocal.
+    if current >= previous:
+        return False
+    return current >= 1.
+
+
 def replay_gradients(model, x, y, classes, primary, adapters, opt):
     """Retry only a failed step. Keep the same pixels, labels and optimizer batch."""
     opt.zero_grad(set_to_none=True)
@@ -305,25 +312,37 @@ class Training:
             n = len(y)
             mask = x["face_training_valid"]
             n_valid = int(mask.sum())
-            for trial in range(18):
+            replay = None
+            while True:
                 opt.zero_grad(set_to_none=True)
                 with torch.autocast("cuda",dtype=torch.float16):
                     outputs = self.model(x,sample_branch_only=True,independent_branches=True)
-                    _,bce,asl = training.losses(outputs,y,mask,n,n_valid,classes,protect_branches=True)
+                    try:
+                        _,bce,asl = training.losses(outputs,y,mask,n,n_valid,classes,protect_branches=True)
+                    except FloatingPointError as err:
+                        replay = str(err)
+                        del outputs
+                        break
                 torch.autograd.backward(scaler.scale(bce), inputs=primary, retain_graph=True)
                 torch.autograd.backward(scaler.scale(asl), inputs=adapters)
                 previous = scaler.get_scale()
                 scaler.step(opt)
                 scaler.update()
-                if scaler.get_scale() >= previous:
+                current = scaler.get_scale()
+                if current >= previous:
                     break
                 retries += 1
-            else:
                 del outputs,bce,asl
+                if not retry_at_scale(previous,current):
+                    replay = "gradient overflow at unit scale"
+                    break
+            if replay:
                 bce,asl = replay_gradients(self.model,x,y,classes,primary,adapters,opt)
                 opt.step()
+                if scaler.get_scale() < 1.:
+                    scaler.update(new_scale=1.)
                 replays.append(len(losses)+1)
-                print("Recovered FP16 overflow using FP32 gradients",task,epoch,replays[-1],flush=True)
+                print("FP32 replay",task,epoch,replays[-1],replay,flush=True)
             losses.append((bce.item(),asl.item()))
             seen += n
             valid += n_valid
