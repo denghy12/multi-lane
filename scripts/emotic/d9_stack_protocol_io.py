@@ -155,6 +155,10 @@ def capture(args, manifest, task):
             raise ValueError('Capture would violate branch exposure condition')
     empty = np.empty(0, dtype=str)
     data = OriginalImages(input_paths(), split, empty, empty.astype(bool), False, original_ids=images)
+    if args.protocol == 'b5legacy':
+        from scripts.emotic.d9_k7_legacy_train import use_legacy_pixels
+        assert cfg['input_normalization'] == 'none' and cfg['precision']=='fp16'
+        use_legacy_pixels(data, input_paths(), False)
     np.testing.assert_array_equal(images, data.names)
     model = load_evaluation_model(root, task).requires_grad_(False).eval()
     cols = tuple(task_indices(lane) for lane in lanes)

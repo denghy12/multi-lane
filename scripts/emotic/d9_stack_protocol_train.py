@@ -48,6 +48,13 @@ def train(args, source, inputs):
                      else 'branch') for image in sorted({image_key(person) for person in source.sample_ids})}
     root = args.root / 'branches' / args.arm
     config = config_for(args, inputs, selected, manifest)
+    legacy = args.protocol == 'b5legacy'
+    if legacy:
+        from scripts.emotic.d9_k7_legacy_train import Training, use_legacy_pixels
+        use_legacy_pixels(source, inputs, True)
+        config.update(precision='fp16', dynamic_loss_scaling=True, initialization_threads=72,
+                      input_normalization='none', batch_stream='legacy_full',
+                      initialization_sha256=sha256_file(args.root.parent/'init.pt'))
     write_identity(root / 'config.json', config)
     write_identity(root / 'train_image_roles.json', roles)
     populations = []
@@ -68,12 +75,13 @@ def train(args, source, inputs):
     completed = [t for t in range(len(TASK_SIZES)) if (final / f'task{t}.pth').is_file()]
     if completed != list(range(len(completed))):
         raise ValueError('A stage is missing from the completed checkpoint chain')
-    if not torch.cuda.is_bf16_supported():
+    if not legacy and not torch.cuda.is_bf16_supported():
         raise RuntimeError('BF16 training requires a supported GPU')
     set_seed(1, tf32=True)
     model = training.make_model(config)
     if tuple(model.task_sizes) != tuple(SCHEDULES[args.protocol]):
         raise RuntimeError('Model task heads differ from the requested class schedule')
+    driver = Training(model, source, populations, args) if legacy else None
     if completed:
         task = completed[-1]
         state = training.read_state(final / f'task{task}.pth', config, task)
@@ -88,6 +96,8 @@ def train(args, source, inputs):
         rows, coverage = populations[task]
         model.activate_task(task)
         primary, adapters, optimizer, scheduler = training.optimizer_for_task(model, config, task)
+        if legacy:
+            scaler = torch.cuda.amp.GradScaler()
         history = []
         if recovery.is_file():
             state = training.read_state(recovery, config)
@@ -98,6 +108,8 @@ def train(args, source, inputs):
                 training.restore(model, state, task)
                 optimizer.load_state_dict(state['optimizer'])
                 scheduler.load_state_dict(state['scheduler'])
+                if legacy:
+                    scaler.load_state_dict(state['scaler'])
                 restore_rng(state['rng'])
             elif state['task'] != task - 1:
                 raise ValueError('Recovery is outside the completed task chain')
@@ -108,12 +120,17 @@ def train(args, source, inputs):
         print(f'{args.protocol}/{args.mode}/{args.arm} task={task} train_people={len(rows)} '
               f'epoch_people={budget["examples"]} epoch_updates={budget["updates"]}', flush=True)
         for epoch in range(len(history) + 1, config['epochs'] + 1):
-            row = training.train_epoch(model, source, rows, task, epoch, config, primary, adapters, optimizer, {})
+            if legacy:
+                row = driver.epoch(rows, task, epoch, config, primary, adapters, optimizer, scaler)
+            else:
+                row = training.train_epoch(model, source, rows, task, epoch, config, primary, adapters, optimizer, {})
             check_epoch_budget(task, epoch, audit, optimizer, scheduler, row)
             history.append(row)
             scheduler.step()
             state = dict(config=config, task=task, coverage=coverage, history=history,
                          rng=rng_state(), **training.snapshot(model))
+            if legacy:
+                state['scaler'] = scaler.state_dict()
             training.save_atomic(recovery, dict(**state, optimizer=optimizer.state_dict(),
                                                 scheduler=scheduler.state_dict()))
             progress = {key: val for key, val in row.items() if key != 'sampling'}
@@ -136,9 +153,9 @@ def main():
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--mode', choices=('smoke', 'formal'), required=True)
     parser.add_argument('--workers', type=int, default=2)
-    parser.add_argument('--prefetch', type=int, choices=(0, 3, 6), default=0)
+    parser.add_argument('--prefetch', type=int, choices=(0, 3, 6, 12, 24), default=0)
     args = parser.parse_args()
-    if args.prefetch:
+    if args.prefetch and args.protocol != 'b5legacy':
         from torch.utils.data import DataLoader
         from scripts.emotic.d9_tenfold_prefetch import PrefetchedLoader
         def loader(*a, **kw):
@@ -163,6 +180,10 @@ def main():
             print('Already completed by another worker', args.protocol, args.arm, flush=True)
             return
         if args.action == 'partition':
+            if args.protocol == 'b5legacy':
+                from scripts.emotic.d9_k7_legacy_train import partition
+                partition(args, inputs, source)
+                return
             result = make_manifest(source, args.protocol, args.mode)
             write_identity(args.root / 'folds.json', result)
             print(args.protocol, args.mode, 'TRAIN originals:', len(result['all_image_ids']),

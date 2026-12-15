@@ -289,7 +289,11 @@ class FrozenR1Receiver(R1Receiver):
             for view in VIEWS:
                 if view == self.r1_view:
                     continue
-                if view == 'full' and full_sender_cache is not None:
+                if 'sender_' + view in images:
+                    if evidence_sites != {8} or not self.training:
+                        raise ValueError('Cached patches are only valid for training at block nine')
+                    patches = {8: images['sender_' + view]}
+                elif view == 'full' and full_sender_cache is not None:
                     if not evidence_sites.issubset(full_sender_cache):
                         full_sender_cache.update(self._sender_patches(
                             images['evidence_full'], blocks, evidence_sites))
