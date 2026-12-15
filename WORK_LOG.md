@@ -1,5 +1,9 @@
 ## 2026-12-15 八任务 Full 消融
 
+分支 codex/d9-eight-factors，正式训练 e83a4ee，汇总 7e4839c。EMOTIC seed 1，无 Adapter，单路 Full，三项全组合 + 历史重评。北京时间 10:17 启动，10:27 各组已完成 Task 0、1，续训中。Task 1 的 30 轮各数据组内人物顺序与抽样像素一致，无跳步。当前流程仅换 FP16 加动态缩放至 BF16，Task 1 累计八类 Val 58.0839 → 59.3404，Test 45.4030 → 46.1314。111 与现有 Task 1 权重及评分完全相同。历史重评八阶段和 Task 0 GPU/CPU 读出复核通过。GPU 30 秒采样含 GPU0 归档复核，八卡平均利用率约 22%，每个训练进程约 2 GiB。未额外占显存或改动 batch / workers。自动生成 output/d9_eight_factors/seed1/formal/report.md，待正式完成后核对 exit.status、八阶段表与 111-110。
+
+## 2026-12-15 八任务 Full 消融
+
 8 组 Task 0 在 Val 与 Test 共 16 项逐人核对均通过。CPU 和 GPU 上各自可精确复现对应记录，最大概率差 1.1921e-7。补充自动汇总表，分别列最终、八阶段平均、四对平均、六种切换顺序分摊以及 111 对 110 的直接比较。报告位于 output/d9_eight_factors/seed1/formal/report.md。正式训练代码仍为 e83a4ee。
 
 ## 2026-12-15 八任务 Full 消融
