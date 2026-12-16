@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS B5-C3 seed 1
 
+在服务器实验目录运行 `python3 -m scripts.emotic.pcps_status` 可只读查看 8 条路径的进度与当前已完成阶段的结果。查看远程实验目录 logs/pcps_b5c3/seed1 下 train.status、eval.status、profile.status 和 gpu0–7.log。按阶段核验 output/pcps_b5c3/seed1/formal/predictions/val/prefix4.json、prefix8.json；封存后自动评估 Test。待全部完成，再同步两套 summary.md、同图排序与换人、配对区间、热图和耗时。先看 F−E，再看 D−B、C−A、F−G。
+
+## 2026-12-17 PCPS B5-C3 seed 1
+
 检查 logs/pcps_b5c3/seed1/{train,eval}.status 与首阶段特征、融合结果。优先看 output/pcps_b5c3/seed1/formal/predictions/val/prefix4.json。八阶段同批 Validation 和 Test 完成后同步结果。主效应 F−E，辅看 D−B、C−A、F−G 与交换前后的同图排序。
 
 ## 2026-12-17 PCPS B5-C3 seed 1

@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS B5-C3 seed 1
 
+服务器独立目录 /mnt/haoyuan/workspace/multi-lane-main-pcps-b5c3，exp/pcps-b5c3-seed1。仅 EMOTIC B5-C3 seed 1，8 张卡并行全量部署与七折。训练 833b36b（tmux pcps_b5c3），队列 ea4e9a7（pcps_eval），后续评估使用 b4a5948 的分析代码。A–G 与 Constant、BodyOnly、Late 共十组。没有合入 main。
+
+## 2026-12-17 PCPS B5-C3 seed 1
+
 PCPS B5-C3 seed 1 使用远程独立工作树 multi-lane-main-pcps-b5c3，训练启动版本 833b36b。八张卡分配给 full、fold0–6。原 B/E 的八阶段七折训练与 E 的验证集逐人输出已复核。新模型不能沿用旧分数。
 
 ## 2026-12-17 PCPS B5-C3 seed 1
