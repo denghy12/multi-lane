@@ -172,9 +172,15 @@ def fit(t, audit=False):
             ready[name].reference[people]=result.reference[rows]
             ready[name].image_means[images]=result.image_means[own]
     assert (seen==1).all()
-    for name in arms:
-        history[name]=gates.train_prepared(ready.pop(name),models[name],full.stage.targets,100)
-        print(t,name,history[name]['final_bce'],flush=True)
+    # Each fit updates a separate deterministic CPU network. Keep the GPU
+    # workers free to train the next visual task and cap host memory use.
+    from concurrent.futures import ThreadPoolExecutor
+    def train_one(name):
+        h=gates.train_prepared(ready[name],models[name],full.stage.targets,100)
+        print(t,name,h['final_bce'],flush=True)
+        return h
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        history=dict(zip(arms,pool.map(train_one,arms)))
     state={name:m.state_dict() for name,m in models.items()}
     error=max(float((state['B'][k]-v).abs().max()) for k,v in original_gate(t).items())
     assert error < 1e-7, ('gate B mismatch',error)
