@@ -36,6 +36,8 @@ def configure(reference, arm):
     if arm == 'Base':
         return cfg
     adapter, sites = SITES[arm]
+    if arm == 'C1':
+        cfg['serial_branches'] = True
     cfg.pop('task0_source', None)  # all seven variants train from pretrained CLIP
     cfg['screen'] = dict(arm=arm, adapter=adapter, cva=list(sites), cap_per_site=.05,
                          init='pretrained', fold=0)
@@ -51,8 +53,6 @@ def configure(reference, arm):
         else:
             # FrozenR1Receiver divides the cap across its active injection sites.
             branch.update(r1_exchange_layer=sites[0]-1, r1_frozen_cap=.05*len(sites))
-            if arm == 'C1':
-                branch['screen_checkpoint_visual'] = True
             if len(sites) == 2:
                 branch.update(r1_exchange_second_layer=sites[1]-1, r1_exchange_sharing='shared')
     return cfg
@@ -122,6 +122,27 @@ def smoke(config, source, indices, arm):
     torch.cuda.reset_peak_memory_stats()
     losses = []
     for i, batch in enumerate(loader):
+        if i == 0 and config.get('serial_branches'):
+            # On the real GPU compare both graph schedules on the same eight people
+            # before allocating a complete 64-person early-exchange step.
+            piece = {k: v[:8].cuda() for k, v in batch[0].items()}
+            target = batch[1][:8].cuda().float()
+            mask = piece['face_training_valid']
+            with torch.autocast('cuda', dtype=torch.bfloat16):
+                out = model(piece, sample_branch_only=True, independent_branches=True)
+                _, bce, asl = training.losses(out, target, mask, 8, int(mask.sum()), task_indices(0))
+            torch.autograd.backward(bce, inputs=primary, retain_graph=True)
+            torch.autograd.backward(asl, inputs=adapters)
+            params = primary + adapters
+            grads = [p.grad.clone() if p.grad is not None else None for p in params]
+            optimizer.zero_grad(set_to_none=True)
+            with torch.autocast('cuda', dtype=torch.bfloat16):
+                training.backward_independent_views(model, piece, target, task_indices(0), 8, int(mask.sum()), 1.)
+            for p, old in zip(params, grads):
+                torch.testing.assert_close(p.grad, old, rtol=0, atol=0)
+            print('Serial BF16 gradient replay matched', len(params), 'parameters', flush=True)
+            optimizer.zero_grad(set_to_none=True)
+            del out, bce, asl, grads, piece, target
         result = training.update_batch(model, batch, task_indices(0), config, primary, adapters,
                                        optimizer, 'bf16', {})
         losses.append(result[0])

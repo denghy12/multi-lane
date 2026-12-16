@@ -72,27 +72,15 @@ class ScreenTest(unittest.TestCase):
                     for p in [*m.r1_parameters(), *m.adapter_optimizer_parameters()]:
                         self.assertIsNotNone(p.grad)
                     self.assertTrue(all(p.grad is None for p in m.visual_encoder.parameters()))
+                if arm == 'C1':
+                    params = [*main, *aux]
+                    before = [p.grad.clone() for p in params]
+                    opt.zero_grad(set_to_none=True)
+                    values = training.backward_independent_views(
+                        model, dict(pixels, face_training_valid=pixels['evidence_face_reliable']),
+                        torch.ones(3, 5), list(range(5)), 3, 2, 1.)
+                    torch.testing.assert_close(values, torch.stack((bce, asl)), rtol=0, atol=0)
+                    for p, grad in zip(params, before):
+                        torch.testing.assert_close(p.grad, grad, rtol=0, atol=0)
                 opt.step()
         self.assertEqual(ref, original)
-
-    def test_checkpoint_is_gradient_equivalent(self):
-        from multi_lane.track_a.r1_frozen_cross_view import FrozenR1Receiver
-        m = FrozenR1Receiver(backbone(None), (5,), num_selectors=3, num_prompts=2,
-             num_prompt_layers=1, r1_view='person', r1_layer=5, frozen_cross_mode='patch',
-             adapter_mode='image_token', adapter_layer_indices=(1,), adapter_bottleneck_dim=4)
-        m.activate_task(0)
-        m.train()
-        x = torch.randn(4, 3, 4, 4)
-        data = dict(full=x, evidence_full=x*.6, evidence_face=x*.8,
-                    evidence_face_reliable=torch.tensor([True, False, True, True]))
-        def grad(checkpointing):
-            m.checkpoint_visual = checkpointing
-            m.zero_grad(set_to_none=True)
-            z = m.current_all_logits(data)
-            z.sum().backward(inputs=list(m.base_optimizer_parameters()), retain_graph=True)
-            z.square().sum().backward(inputs=list(m.adapter_optimizer_parameters()))
-            return [z.detach(), *[p.grad.clone() for p in m.parameters() if p.grad is not None]]
-        ref, actual = grad(False), grad(True)
-        self.assertEqual(len(ref), len(actual))
-        for a, b in zip(ref, actual):
-            torch.testing.assert_close(a, b, rtol=0, atol=0)

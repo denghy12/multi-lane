@@ -217,6 +217,41 @@ def losses(outputs, labels, valid, total_rows, valid_rows, classes, *, protect_b
     return fused, sum(branch_bce), sum(adapter_asl)
 
 
+def backward_independent_views(model, piece, target, classes, count, valid_count, scale):
+    """Backprop one independent lane at a time, without splitting or resampling a batch."""
+    losses_by_view = []
+    sender_cache = {}
+    for view in VIEWS:
+        y = target
+        mask = piece['face_training_valid']
+        if view == 'face':
+            y = y[mask]
+            if len(y) == 0:
+                continue
+        branch = model.branches[view]
+        if view == 'full' or branch.r1_kind == 'native':
+            z = branch.lane_logits(piece[view], False)[:, -1]
+        else:
+            own = {**piece, 'full': piece[view]}
+            features = branch.encode_lanes(own, False, full_sender_cache=sender_cache)
+            z = branch.head(features)[:, -1]
+            del features
+        if view == 'face':
+            z = z[mask]
+        factor = len(y) / (valid_count if view == 'face' else count)
+        bce = factor * compute_training_loss(z, y, classes, 1., 'legacy_full_zero')
+        asl = factor * compute_asymmetric_training_loss(z, y, classes, 1., 'legacy_full_zero')
+        aux = list(branch.adapter_optimizer_parameters())
+        with torch.autocast(device_type=z.device.type, enabled=False):
+            torch.autograd.backward(bce * scale, inputs=list(branch.base_optimizer_parameters()),
+                                    retain_graph=bool(aux))
+            if aux:
+                torch.autograd.backward(asl * scale, inputs=aux)
+        losses_by_view.append(torch.stack((bce.detach(), asl.detach())))
+        del z, bce, asl
+    return torch.stack(losses_by_view).sum(0)
+
+
 def update_batch(model, batch, classes, config, primary, adapters, optimizer, precision, gate_opts,
                  permutation_seed=0):
     images, labels = batch
@@ -239,6 +274,11 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
         piece = {k: value[start:stop].cuda(non_blocking=True) for k, value in images.items()}
         target = labels[start:stop].cuda(non_blocking=True).float()
         with torch.autocast('cuda', dtype=dtype) if precision != 'fp32' else nullcontext():
+            if config.get('serial_branches'):
+                if not config.get('branches_only') or gate_opts:
+                    raise ValueError('Serial backward requires detached evidence and independent branches')
+                totals[1:] += backward_independent_views(model, piece, target, classes, count, valid_count, scale)
+                continue
             if config.get('branches_only'):
                 outputs = model(piece, sample_branch_only=True, independent_branches=True)
             else:
