@@ -86,8 +86,8 @@ def model_from_config(c,clip):
                      frozen_cross_evidence=c.get('r1_frozen_evidence', 'all'))
     return model_class(load_openai_clip_visual(clip),TASK_SIZES,
         num_selectors=c['num_selectors'],num_prompts=c['num_prompts'],num_prompt_layers=c['num_prompt_layers'],
-        normalize=c['normalize'],adapter_mode='image_token',adapter_bottleneck_dim=32,
-        adapter_layer_indices=(1,),adapter_residual_scale=.1,adapter_activation='relu',
+        normalize=c['normalize'],adapter_mode=c.get('screen_adapter_mode', 'image_token'),adapter_bottleneck_dim=32,
+        adapter_layer_indices=(c.get('screen_adapter_index', 1),),adapter_residual_scale=.1,adapter_activation='relu',
         r1_kind=c['r1_kind'],r1_view=c['r1_receiver'],r1_sender_root=c.get('r1_sender_root'),
         r1_layer=c.get('r1_exchange_layer') if c.get('r1_exchange_layer') is not None else 5,
         r1_query_mode=c.get('r1_query_mode','cls'), **extra).float().cuda()

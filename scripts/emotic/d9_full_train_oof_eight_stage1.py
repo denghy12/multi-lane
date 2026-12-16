@@ -23,13 +23,13 @@ from scripts.emotic.d9_sample_training import describe_cohort, image_key
 from scripts.emotic.run_r1_frozen_cross_view import input_paths
 
 
-def load_partition(path, mode, source):
+def load_partition(path, mode, source, n_folds=FOLDS):
     partition = read(path)
     tasks = set(map(str, range(len(TASK_SIZES))))
     folds = partition['folds']
-    if (partition['mode'] != mode or partition['seed'] != 1 or partition['n_folds'] != FOLDS
+    if (partition['mode'] != mode or partition['seed'] != 1 or partition['n_folds'] != n_folds
             or partition['task_count'] != len(TASK_SIZES) or partition['task_sizes'] != list(TASK_SIZES)
-            or set(partition['tasks']) != tasks or [row['fold'] for row in folds] != list(range(FOLDS))
+            or set(partition['tasks']) != tasks or [row['fold'] for row in folds] != list(range(n_folds))
             or any(set(row['task_holdouts']) != tasks for row in folds)):
         raise ValueError('Expected one locked original-image assignment across all eight TRAIN tasks')
     assignment = {}
@@ -203,32 +203,39 @@ def train(args):
                                   partition['folds'][args.fold]['task_holdouts'][str(task)], task)
                    for task, chosen in enumerate(selected)]
     root = args.output
-    checkpoint_dir = root / 'compact_checkpoints'
-    recovery = root / 'epoch_recovery/latest.pth'
     write_identity(root / 'config.json', config)
     write_identity(root / 'train_image_roles.json', roles)
     for task, (_, cohort, _) in enumerate(populations):
         write_identity(root / 'cohorts' / f'task{task}.json', cohort)
     adopt_task0(root, args.task0_root / 'branches' / f'fold{args.fold}', config, roles, *populations[0][1:])
-    completed = [task for task in range(config['tasks']) if (checkpoint_dir / f'task{task}.pth').is_file()]
+    fit_stages(root, source, config, populations, args.fold, config['tasks'])
+
+
+def fit_stages(root, source, config, populations, fold, stop, expected_sampling=None):
+    """Train a contiguous prefix, optionally from scratch, with epoch recovery."""
+    checkpoint_dir = root / 'compact_checkpoints'
+    recovery = root / 'epoch_recovery/latest.pth'
+    completion = 'training_complete.json' if stop == config['tasks'] else f'prefix_{stop}_complete.json'
+    completed = [task for task in range(stop) if (checkpoint_dir / f'task{task}.pth').is_file()]
     if completed != list(range(len(completed))):
         raise RuntimeError('Completed fold Task checkpoints are not contiguous')
-    if len(completed) == config['tasks']:
-        write_identity(root / 'training_complete.json', dict(status='complete', tasks=completed, fold=args.fold))
+    if len(completed) == stop:
+        write_identity(root / completion, dict(status='complete', tasks=completed, fold=fold))
         return
     set_seed(config['seed'], tf32=True)
     model = training.make_model(config)
-    final_task = completed[-1]
-    state = training.read_state(checkpoint_dir / f'task{final_task}.pth', config, final_task)
-    if (state['coverage'] != populations[final_task][2] or len(state['history']) != config['epochs']
-            or read(root / 'history' / f'task{final_task}.json')
-            != dict(coverage=state['coverage'], epochs=state['history'])):
-        raise ValueError(f'Completed checkpoint for Task {final_task} differs from its expected cohort or history')
-    training.restore(model, state, final_task)
-    restore_rng(state['rng'])
-    del state
-    print(f'Fold {args.fold}, mode={args.mode}, starting after Task {final_task}', flush=True)
-    for task in range(len(completed), config['tasks']):
+    if completed:
+        final_task = completed[-1]
+        state = training.read_state(checkpoint_dir / f'task{final_task}.pth', config, final_task)
+        if (state['coverage'] != populations[final_task][2] or len(state['history']) != config['epochs']
+                or read(root / 'history' / f'task{final_task}.json')
+                != dict(coverage=state['coverage'], epochs=state['history'])):
+            raise ValueError(f'Completed checkpoint for Task {final_task} differs from its expected cohort or history')
+        training.restore(model, state, final_task)
+        restore_rng(state['rng'])
+        del state
+        print(f'Fold {fold}, mode={args.mode}, starting after Task {final_task}', flush=True)
+    for task in range(len(completed), stop):
         indices, cohort, coverage = populations[task]
         model.activate_task(task)
         primary, adapters, optimizer, scheduler = training.optimizer_for_task(model, config, task)
@@ -249,11 +256,15 @@ def train(args):
         budget = config['equal_updates']['tasks'][str(task)]
         audit_config = {**config, 'equal_updates': {
             **config['equal_updates'], 'smoke_extra_examples': budget['examples'] - len(indices)}}
-        print(f'Fold {args.fold} Task {task}: {len(indices)} distinct TRAIN people, '
+        print(f'Fold {fold} Task {task}: {len(indices)} distinct TRAIN people, '
               f'{cohort["holdout"]["images"]} held-out originals, {budget["updates"]} updates per epoch', flush=True)
         for epoch in range(len(history) + 1, config['epochs'] + 1):
             row = training.train_epoch(model, source, indices, task, epoch, config, primary, adapters, optimizer, {})
             check_epoch_budget(task, epoch, audit_config, optimizer, scheduler, row)
+            if expected_sampling is not None:
+                if row['sampling'] != expected_sampling[task][epoch-1]['sampling']:
+                    raise ValueError(f'Task {task} epoch {epoch} sampling differs from Fold 0')
+                row['peak_reserved_mib'] = torch.cuda.max_memory_reserved()/2**20
             history.append(row)
             scheduler.step()
             state = dict(config=config, task=task, coverage=coverage, history=history, rng=rng_state(),
@@ -268,10 +279,10 @@ def train(args):
                      **training.snapshot(model))
         write_identity(root / 'history' / f'task{task}.json', dict(coverage=coverage, epochs=history))
         training.save_atomic(checkpoint_dir / f'task{task}.pth', state)
-        print(f'Published fold {args.fold} checkpoint at Task {task}', flush=True)
+        print(f'Published fold {fold} checkpoint at Task {task}', flush=True)
         del state, optimizer, scheduler
-    write_identity(root / 'training_complete.json', dict(status='complete', tasks=list(range(config['tasks'])),
-                                                         fold=args.fold))
+    write_identity(root / completion, dict(status='complete', tasks=list(range(stop)),
+                                                         fold=fold))
 
 
 def main():

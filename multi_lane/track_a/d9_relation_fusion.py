@@ -184,7 +184,7 @@ class LinearDirectionGate(nn.Module):
 class D9RelationFusion(nn.Module):
     """Independent native Full and patch-receiving Person/Face, one readout per task."""
 
-    def __init__(self, branches, mode, extra_readouts=()):
+    def __init__(self, branches, mode, extra_readouts=(), *, branches_only=False):
         super().__init__()
         if set(branches) != set(VIEWS):
             raise ValueError('Joint D9 model requires Full, Person, and Face')
@@ -198,6 +198,11 @@ class D9RelationFusion(nn.Module):
         self.task_sizes = tuple(self.branches['full'].task_sizes)
         if any(tuple(model.task_sizes) != self.task_sizes for model in self.branches.values()):
             raise ValueError('View task partitions differ')
+        if branches_only:
+            if mode not in SAMPLE_MODES or self.extra_readouts:
+                raise ValueError('Branch-only training cannot use fusion readouts')
+            self.gates = nn.ModuleList()
+            return
         # Constructing a scorer must not alter subsequent model or data RNG draws.
         with torch.random.fork_rng(devices=[]):
             if mode in SAMPLE_MODES:
@@ -332,13 +337,16 @@ class D9RelationFusion(nn.Module):
                 else:
                     # Receivers use "full" as the historical key for their own pixels.
                     own_inputs = {**inputs, 'full': inputs[view]}
-                    capture = relations[view] if protected_readouts or self.mode == 'person' else None
-                    features = branch.encode_lanes(own_inputs, all_seen, full_relations=capture,
-                                                   full_sender_cache=full_sender_cache,
-                                                   detach_relation=protected_readouts,
-                                                   selector_weight_relation=sample,
-                                                   **({'global_full_relations': global_relations[view]} if global_relations is not None else {}),
-                                                   **summary_args)
+                    if independent_branches and getattr(branch, 'r1_kind', None) == 'native':
+                        features = branch.encode_lanes(inputs[view], all_seen)
+                    else:
+                        capture = relations[view] if protected_readouts or self.mode == 'person' else None
+                        features = branch.encode_lanes(own_inputs, all_seen, full_relations=capture,
+                                                       full_sender_cache=full_sender_cache,
+                                                       detach_relation=protected_readouts,
+                                                       selector_weight_relation=sample,
+                                                       **({'global_full_relations': global_relations[view]} if global_relations is not None else {}),
+                                                       **summary_args)
                     lane_logits[view] = branch.head(features)
                 if sample:
                     late_features[view] = features.detach()

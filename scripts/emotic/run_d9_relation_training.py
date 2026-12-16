@@ -55,9 +55,8 @@ def make_model(config, device='cuda'):
             if branches:
                 branch.visual_encoder = branches['full'].visual_encoder
             branches[view] = branch
-        model = D9RelationFusion(branches, config['mode'], config.get('fill_table_readouts', ()))
-        if config.get('branches_only'):
-            model.gates = torch.nn.ModuleList()
+        model = D9RelationFusion(branches, config['mode'], config.get('fill_table_readouts', ()),
+                                 branches_only=config.get('branches_only', False))
         return model.to(device)
 
 
@@ -249,8 +248,9 @@ def update_batch(model, batch, classes, config, primary, adapters, optimizer, pr
                 protect_branches=config.get('protect_branches', False),
             )
         # backward(inputs=...) accumulates into .grad across all microbatches.
-        torch.autograd.backward((bce + fused) * scale, inputs=primary, retain_graph=True)
-        torch.autograd.backward((asl + fused) * scale, inputs=adapters)
+        torch.autograd.backward((bce + fused) * scale, inputs=primary, retain_graph=bool(adapters))
+        if adapters:
+            torch.autograd.backward((asl + fused) * scale, inputs=adapters)
         totals += torch.stack((fused.detach(), bce.detach(), asl.detach()))
         reliable = piece['evidence_face_reliable']
         for name, gate in gate_opts.items():
@@ -388,6 +388,8 @@ def train_epoch(model, source, indices, task, epoch, config, primary, adapters, 
     if config.get('branches_only'):
         del report['mean_view_weights_by_reliability'], report['gate_gradient_max']
         del report['mean_batch_losses']['fused_bce']
+        if not adapters:
+            del report['mean_batch_losses']['adapter_asl_sum']
     if sampler is not None:
         report['sampling'] = sampler.audit
     if gate_opts:

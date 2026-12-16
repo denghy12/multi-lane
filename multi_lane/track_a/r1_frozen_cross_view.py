@@ -304,7 +304,8 @@ class FrozenR1Receiver(R1Receiver):
                     valid = torch.zeros_like(valid)
                 masks.append(valid)
             tokens = self._visual_tokens(own)
-        self.adapter_bank.reset_auxiliary_metrics()
+        if self.adapter_bank is not None:
+            self.adapter_bank.reset_auxiliary_metrics()
         state = self._initial_lane_tokens(len(own), lanes)
         prefix_end = self.r1_layer if sites else len(blocks) - 1
         for layer, block in enumerate(blocks[:prefix_end+1]):
