@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS B5-C3 seed 1
 
+旧 E 在 Validation 上的末阶段 / 平均 mAP 复核为 44.1062 / 51.7821。新增 scripts/emotic/run_pcps_evaluation.sh，在已完成阶段上并行抽取特征，独立拟合 A–G、Constant、BodyOnly 和 Late。包含同图条件交换、固定原门控、零偏移、按图配对抽样、验证封存与 Test。先用 pcps_gate_smoke 检查十种配置。
+
+## 2026-12-17 PCPS B5-C3 seed 1
+
 服务器 tmux pcps_b5c3 运行 833b36b。输入一致性、梯度、两任务旧头和恢复通过，首轮像素缓存 12,915 张。补充逐任务按人提取与折外拟合入口。
 
 ## 2026-12-17 PCPS B5-C3 seed 1

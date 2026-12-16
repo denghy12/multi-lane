@@ -200,6 +200,8 @@ def report(split,upto,check=False):
     if not check:
         for a,b in COMPARISONS:
             summary[a+'-'+b]={k:summary[a][k]-summary[b][k] for k in summary[a]}
+        for gross,partial in [('F-E','D-B'),('D-B','C-A')]:
+            summary[f'({gross})-({partial})']={k:summary[gross][k]-summary[partial][k] for k in summary[gross]}
     out=parent/f'prefix{upto+1}.json'
     write_json(out,dict(methods=summary,stages=stages))
     print(out,summary,flush=True)

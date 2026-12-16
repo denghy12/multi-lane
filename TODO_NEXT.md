@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS B5-C3 seed 1
 
+检查 logs/pcps_b5c3/seed1/{train,eval}.status 与首阶段特征、融合结果。优先看 output/pcps_b5c3/seed1/formal/predictions/val/prefix4.json。八阶段同批 Validation 和 Test 完成后同步结果。主效应 F−E，辅看 D−B、C−A、F−G 与交换前后的同图排序。
+
+## 2026-12-17 PCPS B5-C3 seed 1
+
 校验原 B、E 的训练与验证一致性，追加验证测试自动评估。
 
 ## 2026-12-17 PCPS B5-C3 seed 1
