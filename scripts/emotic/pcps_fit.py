@@ -71,6 +71,7 @@ def read_data(split,t,f=-1,archive_only=False):
             take=face[rows].numpy() if j==2 else slice(None)
             assert np.abs(orig_logits[take,:,j]-native[take,:,j]).mean()<MAX_BRANCH_MEAN_ABS
     else:
+        orig_logits[~face[rows].numpy(),:,2]=0.0
         np.testing.assert_allclose(orig_logits,native,atol=5e-5,rtol=2e-5)
     stage=Stage(torch.from_numpy(features),face,owners,rows,labels,face[rows],owners[rows],
                 torch.from_numpy(native),names,persons,all_ids,counts,meta)
