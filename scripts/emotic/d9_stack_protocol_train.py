@@ -48,6 +48,11 @@ def train(args, source, inputs):
                      else 'branch') for image in sorted({image_key(person) for person in source.sample_ids})}
     root = args.root / 'branches' / args.arm
     config = config_for(args, inputs, selected, manifest)
+    if args.protocol == 'pcps':
+        config.update(pcps=True, condition_sha256=source.condition_sha, layer=9, rank=32,
+                      controls=['constant', 'body_only', 'late'])
+        for view in ('person', 'face'):
+            config['branches'][view].update(r1_kind='native', r1_frozen_mode=None)
     legacy = args.protocol == 'b5legacy'
     if legacy:
         from scripts.emotic.d9_k7_legacy_train import Training, use_legacy_pixels

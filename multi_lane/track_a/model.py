@@ -340,6 +340,7 @@ class MultiLaneModel(nn.Module):
         pooled_summaries=None,
         summary_tokens=None,
         selector_spatial_weights=None,
+        pcps_probe=None,
     ) -> torch.Tensor:
         # The released block applies its first LayerNorm before both selector
         # aggregation and prompt attention.  Keep the residual stream itself
@@ -389,6 +390,9 @@ class MultiLaneModel(nn.Module):
                 frozen_normalized_image,
                 read_weights,
             )
+        if pcps_probe is not None:
+            pcps_probe['attention'] = read_weights.detach().float()
+            pcps_probe['summary'] = selected.detach().float()
         if selector_spatial_weights is not None:
             # Keep only the actual spatial positions of this receiver; image CLS
             # has no query patch in the preceding Frozen9 relation map.
@@ -552,6 +556,8 @@ class MultiLaneModel(nn.Module):
         yield from self.conditioning_optimizer_parameters()
 
     def conditioning_optimizer_parameters(self) -> Iterable[nn.Parameter]:
+        if hasattr(self, 'pcps') and self.current_task_id >= 0:
+            yield from self.pcps[self.current_task_id].parameters()
         if self.selector_conditioner is not None:
             yield from self.selector_conditioner.active_parameters()
 

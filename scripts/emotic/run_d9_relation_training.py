@@ -58,6 +58,9 @@ def make_model(config, device='cuda'):
         model = D9RelationFusion(branches, config['mode'], config.get('fill_table_readouts', ()))
         if config.get('branches_only'):
             model.gates = torch.nn.ModuleList()
+        if config.get('pcps'):
+            from multi_lane.track_a.pcps import VisualBank
+            model = VisualBank(model.to(device))
         return model.to(device)
 
 
@@ -206,7 +209,7 @@ def losses(outputs, labels, valid, total_rows, valid_rows, classes, *, protect_b
         fused_logits = outputs['fused'].detach() if protect_branches else outputs['fused']
         fused = F.binary_cross_entropy_with_logits(fused_logits.float(), labels) * (len(labels) / total_rows)
     branch_bce, adapter_asl = [], []
-    for view in VIEWS:
+    for view in outputs['all_columns']:
         logits, target = outputs['all_columns'][view], labels
         if view == 'face':
             logits, target = logits[valid], target[valid]
