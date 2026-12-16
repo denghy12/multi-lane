@@ -69,12 +69,14 @@ def train_teacher(task):
     return index,face,q,slot
 
 
-def prepare_pair(stage,gate,heads,q,family='hard_equal',step=.001):
+def prepare_pair(stage,gate,heads,q,family='hard_equal',step=.001, *, local_only=False):
     raw = prepare_for_model(stage,gate,heads)
     w = gate.head_weights[0].numpy()
     h = raw.aligned.numpy()
     face = stage.roster_reliable.numpy()
     refined = refine_features(h,w,gate.head_biases[0].numpy(),q,face,family,step)
+    if local_only:
+        refined[:, 0] = h[:, 0]
     delta = refined-h
     pinv = gate.full_pseudoinverse.numpy()
     # Fold Full also has its own trained classifier. Invert each fold's affine
