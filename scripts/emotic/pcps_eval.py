@@ -16,6 +16,15 @@ COMPARISONS=[('F','E'),('D','B'),('C','A'),('F','G'),('B','A'),('D','C'),
              ('F','Constant'),('F','BodyOnly'),('F','Late')]
 
 
+def fixed_logits(stage,model):
+    # These are protocol weights, independent of the OOF gate's softmax prior.
+    keys = stage.reliable.long()
+    w = model.head_weights
+    fixed = w.new_tensor([[.80, .20, 0.], [.64, .16, .20]])[keys]
+    native = torch.einsum('nvd,vcd->nvc',stage.cls[stage.score_rows].double(),w)+model.head_biases
+    return (native*fixed[:,:,None]).sum(1).numpy()
+
+
 def exchange(stage, heads, q, model, original_gate):
     # For the same deterministic scene and same face mask, swapping just the
     # query conditions is identical to exchanging pre-PAF Full rows. Duplicate
@@ -74,13 +83,13 @@ def predict(split,t,check=False):
         if name in ('E','F'):
             key='Old' if name=='E' else 'PCPS'
             out['Raw'+key]=torch.nn.functional.linear(stage.cls[stage.score_rows,0].double(),g.head_weights[0],g.head_biases[0]).numpy()
-            out['Fixed'+key]=g.prepare(stage).reference.numpy()
+            out['Fixed'+key]=g.prepare(stage).reference.numpy() if check else fixed_logits(stage,g)
             if name=='F' or check:
                 out.update(exchange(stage,heads,d.q,g,weights))
             if name=='F':
                 zero,_=compose(d,name,zero=True)
                 out['RawZero']=torch.nn.functional.linear(zero.cls[zero.score_rows,0].double(),g.head_weights[0],g.head_biases[0]).numpy()
-                out['FixedZero']=g.prepare(zero).reference.numpy()
+                out['FixedZero']=fixed_logits(zero,g)
                 out['Zero']=g.forward_prepared(prepare(zero,heads,g,d.q,'all'))[0].numpy()
     with np.load(ARCHIVE/f'formal/{split}_predictions.npz') as old:
         loc={key:i for i,key in enumerate(old['roster_ids'])}
@@ -170,6 +179,8 @@ def report(split,upto,check=False):
                            torch.as_tensor(y),.5)) for k,v in z.items()}
         ranks={k:rank(v,y,images,pairs) for k,v in z.items()}
         restricted={k:rank(v,y,images,same) for k,v in z.items()}
+        if not check:
+            restricted['raw_swapped']=rank(z['RawPCPS'][same[:,::-1]],y,images,same,True)
         correct='E' if check else 'F'
         donors={}
         chosen={}
@@ -203,7 +214,8 @@ def report(split,upto,check=False):
         for gross,partial in [('F-E','D-B'),('D-B','C-A')]:
             summary[f'({gross})-({partial})']={k:summary[gross][k]-summary[partial][k] for k in summary[gross]}
     out=parent/f'prefix{upto+1}.json'
-    write_json(out,dict(methods=summary,stages=stages))
+    protocol = dict(fixed_weights='legacy gate prior' if check else [[.80,.20,0.],[.64,.16,.20]])
+    write_json(out,dict(methods=summary,stages=stages,**protocol))
     print(out,summary,flush=True)
 
 

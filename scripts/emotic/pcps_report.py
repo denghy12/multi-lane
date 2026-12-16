@@ -28,12 +28,18 @@ def seal():
     if LOCK.exists():
         assert read(LOCK)==identity()
         return
+    cost={}
     for arm in ['full',*(f'fold{i}' for i in range(7))]:
         base=ROOT/'branches'/arm
         assert read(base/'training_complete.json')['tasks']==8
         hist=[row for t in range(8) for row in read(base/f'history/task{t}.json')['epochs']]
         assert len(hist)==240 and not any(r['skipped'] for r in hist)
         assert sum(r['updates'] for r in hist)==13950
+        cost[arm]=dict(seconds=sum(h['seconds'] for h in hist),
+                       peak_mib=max(h['peak_allocated_mib'] for h in hist),
+                       updates=sum(h['updates'] for h in hist),
+                       retries=sum(h['fp32_retries'] for h in hist))
+    write_json(ROOT/'training_cost.json',cost)
     assert (ROOT/'diagnostic/val/prefix8.json').exists()
     write_json(LOCK,identity())
 
@@ -91,9 +97,18 @@ def diagnostics(split):
                  f"- Last mAP [{ci['final'][0]:.3f}, {ci['final'][1]:.3f}]",
                  f"- Stage mean [{ci['average'][0]:.3f}, {ci['average'][1]:.3f}]",
                  '', '## Matched-person ranking', '', '| Condition | Pairs | Accuracy |','|---|---:|---:|'])
-    for k in ('E','F','swap','swap_fixed','Zero'):
+    for k in ('RawOld','RawPCPS','raw_swapped','RawZero','E','F','swap','swap_fixed','Zero'):
         row=rows['matched'][k]
         text.append(f"| {k} | {row['pairs']} | {row['accuracy']:.3f} |")
+    text.extend(['', 'Fixed logit weights in scene, body, face order, without / with a reliable face',
+                 str(record['fixed_weights']), '', '## Stage-wise mAP', '',
+                 '| Stage | E | F | F minus E | Raw scene | PCPS scene | Fixed old | Fixed PCPS |',
+                 '|---|---:|---:|---:|---:|---:|---:|---:|'])
+    for row in record['stages']:
+        v=row['metrics']
+        a,b=v['E']['mAP'],v['F']['mAP']
+        numbers=[a,b,b-a]+[v[m]['mAP'] for m in ('RawOld','RawPCPS','FixedOld','FixedPCPS')]
+        text.append('| '+str(row['task']+1)+' | '+' | '.join(f'{val:.4f}' for val in numbers)+' |')
     (directory/'summary.md').write_text('\n'.join(text)+'\n')
     print('Finished',split,ci,flush=True)
 

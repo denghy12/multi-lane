@@ -5,7 +5,7 @@ import torch
 
 from scripts.emotic.pcps_capture import BASE, checked
 from scripts.emotic.pcps_fit import ARMS, read_data, compose, prepare, gates, shared_pca
-from scripts.emotic.pcps_eval import exchange
+from scripts.emotic.pcps_eval import exchange, fixed_logits
 
 
 def main():
@@ -40,6 +40,8 @@ def main():
             pred,weights = g.forward_prepared(pre)
             assert torch.isfinite(pred).all() and pred.shape==stage.targets.shape
             assert np.isfinite(h['final_bce'])
+            fixed = fixed_logits(stage,g)
+            assert np.isfinite(fixed).all() and fixed.shape==tuple(pred.shape)
             if name=='F':
                 zero,_ = compose(d,name,zero=True)
                 assert torch.isfinite(g.forward_prepared(prepare(zero,heads,g,d.q,mode))[0]).all()
