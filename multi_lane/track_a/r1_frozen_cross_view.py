@@ -8,6 +8,7 @@ import math
 import hashlib
 import torch
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 from torch.nn import functional as F
 
 from .r1_crossvit import CLSAgent, R1Receiver, VIEWS, restore_rng
@@ -104,10 +105,11 @@ class FrozenR1Receiver(R1Receiver):
     def __init__(self, *args, frozen_cross_mode='image_cls', frozen_cross_cap=.05,
                  frozen_cross_second_layer=None, frozen_cross_sharing='shared',
                  task_pool_layer=None, task_pool_source_layer=None, task_pool_cap=None,
-                 frozen_patch_enabled=True, recovery_source=None,
+                 frozen_patch_enabled=True, recovery_source=None, checkpoint_visual=False,
                  frozen_cross_evidence='all', **kwargs):
         if frozen_cross_evidence not in ('all', 'full'):
             raise ValueError('Frozen evidence must be all views or Full only')
+        self.checkpoint_visual = checkpoint_visual
         self.frozen_cross_evidence = frozen_cross_evidence
         if kwargs.get('r1_view') not in ('person', 'face'):
             raise ValueError('Full is protected; only Person and Face may receive')
@@ -361,7 +363,13 @@ class FrozenR1Receiver(R1Receiver):
                         ).sum(dim=1)
                 # The last visual block has no later Task Forward reader.
                 if len(self.frozen_cross_layers) == 1 or layer < len(blocks) - 1:
-                    stream = block(stream.permute(1, 0, 2)).permute(1, 0, 2)
+                    if self.checkpoint_visual and self.training and torch.is_grad_enabled():
+                        # The early site has six downstream blocks. The non-reentrant
+                        # implementation supports the two parameter-specific backwards.
+                        stream = checkpoint(block, stream.permute(1, 0, 2),
+                                            use_reentrant=False).permute(1, 0, 2)
+                    else:
+                        stream = block(stream.permute(1, 0, 2)).permute(1, 0, 2)
                 if layer in sites:
                     stream = self.cross_agent(task, layer)(stream, memories[layer], masks)
                 if layer == pool_site:

@@ -51,6 +51,8 @@ def configure(reference, arm):
         else:
             # FrozenR1Receiver divides the cap across its active injection sites.
             branch.update(r1_exchange_layer=sites[0]-1, r1_frozen_cap=.05*len(sites))
+            if arm == 'C1':
+                branch['screen_checkpoint_visual'] = True
             if len(sites) == 2:
                 branch.update(r1_exchange_second_layer=sites[1]-1, r1_exchange_sharing='shared')
     return cfg

@@ -77,6 +77,7 @@ def model_from_config(c,clip):
         from .r1_frozen_cross_view import FrozenR1Receiver
         model_class = FrozenR1Receiver
         extra = dict(frozen_cross_mode=c['r1_frozen_mode'], frozen_cross_cap=c['r1_frozen_cap'],
+                     checkpoint_visual=c.get('screen_checkpoint_visual', False),
                      frozen_cross_second_layer=c.get('r1_exchange_second_layer'),
                      frozen_cross_sharing=c.get('r1_exchange_sharing', 'shared'),
                      task_pool_layer=c.get('r1_task_pool_layer'),
