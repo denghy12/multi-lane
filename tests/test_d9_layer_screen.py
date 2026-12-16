@@ -84,3 +84,30 @@ class ScreenTest(unittest.TestCase):
                         torch.testing.assert_close(p.grad, grad, rtol=0, atol=0)
                 opt.step()
         self.assertEqual(ref, original)
+
+    def test_gate_keeps_the_image_roster_and_supervises_only_selected_rows(self):
+        from types import SimpleNamespace
+        from scripts.emotic import d9_layer_screen_eval as ev
+        import numpy as np
+        import tempfile
+        from pathlib import Path
+        n = 72
+        ids = [f'train:{i}#person={j}' for i in range(n) for j in range(2)]
+        data = SimpleNamespace(sample_ids=ids, names=list(range(n)), face_reliable=[True, False]*n,
+                               rows=[range(2)]*n)
+        source = SimpleNamespace(sample_ids=ids, targets=[[0,1,2,3,4], []]*n)
+        held = dict(holdout_images=data.names, holdout_score_ids=ids[::2], holdout_positives=[n]*5)
+        manifest = dict(folds=[dict(task_holdouts={'0':held})])
+        features = np.random.default_rng(123).normal(size=(2*n, 3, 512)).astype('float32') / 20
+        heads = torch.randn(3, 5, 512), torch.randn(3, 5)
+        with tempfile.TemporaryDirectory() as d, patch.object(ev, 'roster', return_value=data), \
+                patch.object(ev, 'train_teacher', return_value=(np.full((2*n,5), .4), 'test')), \
+                patch.object(ev.extract, 'fold_heads', return_value=heads), \
+                patch.object(ev.extract, 'capture_pixels', return_value=(features, None)):
+            g, record = ev.fit_gate(0, None, source, manifest, Path(d))
+            self.assertEqual(record['people'], n)
+            self.assertEqual(record['steps'], 100)
+            with np.load(Path(d)/'gate/task0.npz') as a:
+                self.assertEqual(len(a['roster_ids']), 2*n)
+                np.testing.assert_array_equal(a['ids'], ids[::2])
+            self.assertEqual(tuple(g.pca_basis.shape), (512, 32))
