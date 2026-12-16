@@ -1,6 +1,6 @@
 ## 2026-12-17 PCPS B5-C3 seed 1
 
-在服务器实验目录运行 `python3 -m scripts.emotic.pcps_status` 可只读查看 8 条路径的进度与当前已完成阶段的结果。查看远程实验目录 logs/pcps_b5c3/seed1 下 train.status、eval.status、profile.status 和 gpu0–7.log。按阶段核验 output/pcps_b5c3/seed1/formal/predictions/val/prefix4.json、prefix8.json；封存后自动评估 Test。待全部完成，再同步两套 summary.md、同图排序与换人、配对区间、热图和耗时。先看 F−E，再看 D−B、C−A、F−G。
+在服务器实验目录运行 `python3 -m scripts.emotic.pcps_status` 可只读查看 8 条路径的进度与当前已完成阶段的结果。查看远程实验目录 logs/pcps_b5c3/seed1 下 train.status、eval.status、profile.status 和 gpu0–7.log。按阶段核验 output/pcps_b5c3/seed1/formal/predictions/val/prefix4.json、prefix8.json；封存后自动评估 Test。待全部完成，再同步两套 summary.md、同图排序与换人、配对区间、热图和耗时。先看 F−E，再看 D−B、C−A、F−G。 第 1 阶段偏移与查询范数比中位数约 0.545。后续核对各阶段偏移强度、Full 单支和融合变化，暂不调整训练。
 
 ## 2026-12-17 PCPS B5-C3 seed 1
 
