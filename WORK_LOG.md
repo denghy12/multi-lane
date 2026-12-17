@@ -1,30 +1,8 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
-新增 pcps_oof_gap.py，按阶段同一批人物分别计算全量模型和未见该图的折模型的新增类别 mAP，也逐折单算避免跨模型分数尺度影响。
+代码与运行记录在独立实验分支 codex/pcps-oof-b5c3。服务器工作树 multi-lane-main-pcps-oof。训练使用 ca5c101 完成首阶段，780296d 以 CUDA Graph 接续，00e64ef 训练共享组，b1a1b46 拟合分阶段门控，75631ce 完成评估和配对分析。脚本为 scripts/emotic/pcps_oof_{joint,shared,eval,analysis,gap}.py 和 run_pcps_oof.sh。复用相邻工作树冻结 Full、CLIP 标准化缓存、身体、人脸、文本参考及七折名单。每个阶段的全量与 7 折均训练 30 轮，批量 64，各 13,950 次更新。共享组首轮 smoke 遇到 GPU bincount 非确定性，改 CPU 计数后 smoke 通过。
 
-## 2026-12-17 PCPS OOF / B5-C3 seed 1
-
-pcps_oof_analysis.py 同步重抽同一原图内全部人物，每个 split 1000 次，复核累计评估与官方 mAP 一致。
-
-## 2026-12-17 PCPS OOF / B5-C3 seed 1
-
-新增 pcps_oof_eval.py 与 gates/score，折外门控按原图等权；复核 A/D、固定门控、Mix_D 和 TextOnly 逐样本一致性。验证封存后按阶段 8 卡并行评测。
-
-## 2026-12-17 PCPS OOF / B5-C3 seed 1
-
-折外 smoke 在 GPU bincount 确定性检查中止，原图计数转到 CPU，保留全局确定性。
-
-## 2026-12-17 PCPS OOF / B5-C3 seed 1
-
-新增 pcps_oof_shared.py，按原图校验 7 折覆盖、各折原分类器和三路文本修正，G 组按图等权，首步验证与原有融合计算一致。
-
-## 2026-12-17 PCPS OOF / B5-C3 seed 1
-
-GPU 利用率约 15%，每轮约 20 秒。引入单任务 CUDA Graph 对照，先验证真实数据三批路由损失和全部梯度。优化器和末尾不完整批次在图外执行。
-
-## 2026-12-17 PCPS OOF / B5-C3 seed 1
-
-新增 scripts/emotic/pcps_oof_joint.py 及 run_pcps_oof.sh joint。八卡按全量与七折并发，B/C 共享只读 CLIP 图像缓存，独立优化。运行受实验持续授权，保护旧工作树与历史输出。
+6 个测试、真实 smoke、CUDA Graph 梯度对照通过。首阶段保存后有意交接进程，旧 joint.status=1，最终看 resume/shared/gates/score/gap/pipeline.status，均为 0。64 份阶段权重和 7 折覆盖均已验证。先锁定 Val 再测 Test，按原图配对重采样各 1000 次。Test B 对 A 为 −2.5066/−2.2079，两个区间均在零以下。G 对 G0 为 −0.0227/−0.0155，Mix_F 对 Mix_D 为 −0.0210/−0.0339，区间均含零。主项目本地报告 output/pcps_oof/seed1/analysis/PCPS-OOF-B5C3-seed1.md，日志 logs/pcps_oof/seed1/。已同步部署权重、逐人预测、指标、训练元数据及日志。折权重与中间特征留在服务器。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
