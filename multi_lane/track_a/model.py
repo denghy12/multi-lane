@@ -275,7 +275,12 @@ class MultiLaneModel(nn.Module):
     def _initial_lane_tokens(
         self, batch_size: int, lane_ids: Sequence[int]
     ) -> torch.Tensor:
-        selector = self.selectors[list(lane_ids)]
+        # Use a static slice for single-task CUDA graph replay only.
+        slot = getattr(self, 'graph_slot', None)
+        index = list(lane_ids) if slot is None else slice(slot, slot + 1)
+        if slot is not None:
+            assert list(lane_ids) == [slot]
+        selector = self.selectors[index]
         selector = selector.unsqueeze(1).expand(-1, batch_size, -1, -1)
         cls = self.visual_encoder.class_embedding.to(selector.dtype)
         cls = cls.reshape(1, 1, 1, -1).expand(
@@ -307,7 +312,9 @@ class MultiLaneModel(nn.Module):
         ).permute(3, 0, 1, 4, 2, 5)
         query, key, value = qkv.unbind(0)
         if layer_id < self.num_prompt_layers:
-            prompt = self.prompts[layer_id][:, list(lane_ids)]
+            slot = getattr(self, 'graph_slot', None)
+            index = list(lane_ids) if slot is None else slice(slot, slot + 1)
+            prompt = self.prompts[layer_id][:, index]
             prompt = prompt.permute(0, 1, 3, 2, 4)
             prompt = prompt.unsqueeze(2).expand(-1, -1, batch, -1, -1, -1)
             key = torch.cat([prompt[0], key], dim=-2)

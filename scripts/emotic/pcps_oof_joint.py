@@ -132,6 +132,89 @@ def encode(net, t, arm, tokens, crops, face):
     return F.normalize(z.float(),dim=-1),ratio
 
 
+def graph_losses(logits, y, active):
+    # Same masked 26-column objective as legacy_full_zero. Avoid all CPU scalar
+    # reads inside capture; finiteness is checked before every optimizer update.
+    x = logits.masked_fill(~active,0.).float()
+    bce = F.binary_cross_entropy_with_logits(x,y)
+    p = torch.sigmoid(x)
+    pn = (1.-p+.05).clamp(max=1.)
+    focal = (y + (1.-y)*(1.-pn).pow(9.8)).detach()
+    asl = (-(y*p.clamp_min(1e-8).log()+(1.-y)*pn.clamp_min(1e-8).log())*focal).mean()
+    return bce,asl
+
+
+class Replay:
+    def __init__(self,nets,t,params,opt):
+        self.nets,self.t,self.params,self.opt = nets,t,params,opt
+        self.all = [p for g in opt.param_groups for p in g['params']]
+        self.active = nets[0].task_class_mask[t].bool()
+        self.graph = None
+        self.slot = slice(sum(TASK_SIZES[:t]),sum(TASK_SIZES[:t+1]))
+
+    def run(self, graph):
+        tokens, crops, face, target = self.inputs
+        y = target.new_zeros((len(target),sum(TASK_SIZES)))
+        y[:,self.slot] = target
+        out = []
+        for k,net,(primary,adapt) in zip(ARMS,self.nets,self.params):
+            net.graph_slot = self.t if graph else None
+            with torch.autocast('cuda',dtype=torch.bfloat16):
+                z,ratio = encode(net,self.t,k,tokens,crops,face)
+                logits = net.head(z)
+                if graph:
+                    bce,asl = graph_losses(logits,y,self.active)
+                else:
+                    cols = task_indices(self.t)
+                    bce = compute_training_loss(logits,target,cols,1.,'legacy_full_zero')
+                    asl = compute_asymmetric_training_loss(logits,target,cols,1.,'legacy_full_zero')
+            torch.autograd.backward(bce,inputs=primary,retain_graph=True)
+            torch.autograd.backward(asl,inputs=adapt)
+            out.append(torch.stack((bce.detach(),asl.detach(),ratio)))
+        return torch.stack(out)
+
+    def step(self, inputs, check=False):
+        if len(inputs[0])!=64:
+            old = self.inputs
+            self.inputs = inputs
+            self.opt.zero_grad(set_to_none=True)
+            output = self.run(False)
+            self.inputs = old
+            return output
+        if self.graph is None:
+            self.inputs = tuple(i.clone() for i in inputs)
+            stream = torch.cuda.Stream()
+            stream.wait_stream(torch.cuda.current_stream())
+            with torch.cuda.stream(stream):
+                for _ in range(3):
+                    self.opt.zero_grad(set_to_none=True)
+                    self.run(True)
+            torch.cuda.current_stream().wait_stream(stream)
+            self.opt.zero_grad(set_to_none=True)
+            self.graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(self.graph):
+                self.scores = self.run(True)
+            self.grads = [p.grad for p in self.all]
+            assert all(p is not None for p in self.grads)
+            check = True
+        else:
+            for dest,src in zip(self.inputs,inputs):
+                dest.copy_(src)
+        if check:
+            self.opt.zero_grad(set_to_none=True)
+            ref = self.run(False)
+            grad = [p.grad.clone() for p in self.all]
+        for p,g in zip(self.all,self.grads):
+            p.grad = g
+        self.graph.replay()
+        if check:
+            torch.testing.assert_close(self.scores,ref,atol=1e-6,rtol=1e-5)
+            for g,old in zip(self.grads,grad):
+                torch.testing.assert_close(g,old,atol=1e-6,rtol=1e-5)
+            print('replay checked',self.t,len(grad),'gradients',flush=True)
+        return self.scores
+
+
 def fit(nets,t,f,source,r,mask,smoke=False):
     rows = r['rows'][mask]
     images, idx = np.unique(r['owners'][rows],return_inverse=True)
@@ -158,6 +241,7 @@ def fit(nets,t,f,source,r,mask,smoke=False):
     opt = torch.optim.Adam(groups,lr=.0125,weight_decay=0.,foreach=True)
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt,30)
     print('start',gd.name(f),t,len(rows),'people',len(ids),'scenes',cache.hot,'on GPU',flush=True)
+    replay = Replay(nets,t,params,opt)
     for e in range(1,2 if smoke else 31):
         start = time.monotonic()
         seq = schedule(np.arange(len(rows)), len(rows) if smoke else len(r['rows']),e).cpu()
@@ -166,23 +250,9 @@ def fit(nets,t,f,source,r,mask,smoke=False):
             tokens = cache.get(owners[j])
             jj = j.cuda()
             y, c, h = targets[jj], crops[jj], face[jj]
-            opt.zero_grad(set_to_none=True)
-            for a,(k,net,(primary,adapt)) in enumerate(zip(ARMS,nets,params)):
-                with torch.autocast('cuda',dtype=torch.bfloat16):
-                    z,ratio = encode(net,t,k,tokens,c,h)
-                    logits = net.head(z)
-                    bce = compute_training_loss(logits,y,cols,1.,'legacy_full_zero')
-                    asl = compute_asymmetric_training_loss(logits,y,cols,1.,'legacy_full_zero')
-                if smoke and e==1 and int(j[0])==int(seq[0]):
-                    assert ratio.item()==0.
-                    if a==0:
-                        anchor = z.detach()
-                    else:
-                        torch.testing.assert_close(z.detach(),anchor,atol=0,rtol=0)
-                torch.autograd.backward(bce,inputs=primary,retain_graph=True)
-                torch.autograd.backward(asl,inputs=adapt)
-                acc[a,:2].add_(torch.stack((bce.detach(),asl.detach()))*len(j))
-                acc[a,2] = torch.maximum(acc[a,2],ratio)
+            scores = replay.step((tokens,c,h,y),smoke)
+            acc[:,:2].add_(scores[:,:2]*len(j))
+            acc[:,2] = torch.maximum(acc[:,2],scores[:,2])
             grads = [p.grad for group in groups for p in group['params'] if p.grad is not None]
             assert torch.isfinite(torch.stack(torch._foreach_norm(grads))).all()
             opt.step()

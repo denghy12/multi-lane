@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
+只在复核通过后由已有完整阶段权重接续。不修改历史实验，继续实现 E/F/G 共享折外 PCPS 与联合门控。
+
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
 先单测和首阶段 smoke，通过后运行 B/C。全量与七折均核对名单和 checkpoint。后续 E/F 复用未见过新 PCPS 输出的 A 门控，G 联合学习，先验证后封存再测 Test。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1

@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
+GPU 利用率约 15%，每轮约 20 秒。引入单任务 CUDA Graph 对照，先验证真实数据三批路由损失和全部梯度。优化器和末尾不完整批次在图外执行。
+
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
 新增 scripts/emotic/pcps_oof_joint.py 及 run_pcps_oof.sh joint。八卡按全量与七折并发，B/C 共享只读 CLIP 图像缓存，独立优化。运行受实验持续授权，保护旧工作树与历史输出。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1

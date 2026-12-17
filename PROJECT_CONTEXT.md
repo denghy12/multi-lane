@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
+ca5c101 原图七折与全量 8 卡配对训练正常，5 个 PCPS 及 1 个 Guard 测试和首阶段 smoke 通过。
+
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
 从 c7794b9 建立 codex/pcps-oof-b5c3，EMOTIC B5-C3 seed 1。固定标准化输入，原图七折。A 和 D 复现已有 E、Q10，B/C 从 CLIP 开始联合训练，E/F 共享折外 PCPS，G 检验端到端的折外融合。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
