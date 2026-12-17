@@ -1,3 +1,7 @@
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
+在 f9c6197 基础上新建 codex/pcps-paf-b5c3。冻结 E、Q10 与原图七折教师，核对原始 Full、固定实际权重、固定门控参数及重新拟合之间的差异。
+
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
 codex/pcps-guard-b5c3 已完成。EMOTIC B5-C3 seed 1 全量与原图七折，冻结原 Full，独立对照 Frozen、Q01/05/10 和 R01/05/10。本轮采用固定标准化输入，上一轮联合训练 F 使用随机增强。Test 末阶段 / 均值原 E 33.8967 / 41.2909，Frozen 33.8157 / 41.1996，Q10 33.8998 / 41.3169。全部方案的 Test 配对差值 95% 区间均包含零。继续以原 E 为主。
