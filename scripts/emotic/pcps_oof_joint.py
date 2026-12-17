@@ -145,7 +145,9 @@ def graph_losses(logits, y, active):
 
 
 class Replay:
-    def __init__(self,nets,t,params,opt):
+    def __init__(self,nets,t,params,opt,arms=ARMS):
+        self.arms = arms
+        assert len(self.arms)==len(nets)==len(params)
         self.nets,self.t,self.params,self.opt = nets,t,params,opt
         self.all = [p for g in opt.param_groups for p in g['params']]
         self.active = nets[0].task_class_mask[t].bool()
@@ -157,7 +159,7 @@ class Replay:
         y = target.new_zeros((len(target),sum(TASK_SIZES)))
         y[:,self.slot] = target
         out = []
-        for k,net,(primary,adapt) in zip(ARMS,self.nets,self.params):
+        for k,net,(primary,adapt) in zip(self.arms,self.nets,self.params):
             net.graph_slot = self.t if graph else None
             with torch.autocast('cuda',dtype=torch.bfloat16):
                 z,ratio = encode(net,self.t,k,tokens,crops,face)

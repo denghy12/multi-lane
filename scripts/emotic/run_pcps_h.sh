@@ -30,6 +30,28 @@ case "$phase" in
         CUDA_VISIBLE_DEVICES=6 "$py" -u -m scripts.emotic.pcps_h_path smoke 6
         run8 pcps_h_path fit 0
         ;;
+    full)
+        test "$(cat "$log/path.status")" = 0
+        CUDA_VISIBLE_DEVICES=6 "$py" -u -m scripts.emotic.pcps_h_train smoke 6
+        worker(){
+            local gpu=$1
+            export CUDA_VISIBLE_DEVICES=$gpu
+            case "$gpu" in
+                2) "$py" -u -m scripts.emotic.pcps_h_train train 2 && "$py" -u -m scripts.emotic.pcps_h_train train 3 H10 ;;
+                6) "$py" -u -m scripts.emotic.pcps_h_train train 6 && "$py" -u -m scripts.emotic.pcps_h_train train 3 H0 ;;
+                3) "$py" -u -m scripts.emotic.pcps_h_train train 3 H ;;
+                *) "$py" -u -m scripts.emotic.pcps_h_train train "$gpu" ;;
+            esac
+        }
+        pids=()
+        for gpu in {0..7}; do
+            worker "$gpu" >>"$log/full_$gpu.log" 2>&1 &
+            pids+=("$!")
+        done
+        rc=0
+        for pid in "${pids[@]}";do wait "$pid" || rc=1;done
+        test "$rc" = 0
+        ;;
     *) exit 2 ;;
 esac
 date

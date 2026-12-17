@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
 
+先跑 3 个 minibatch 的 H/H10/H0 smoke，验证梯度、限幅和参数隔离后分卡全跑。
+
+## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
+
 单测与小规模检查通过才启动八卡轨迹训练。正式 Full 只接收选择器快照，无反向反馈。Val 锁定后测 Test。
 
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1

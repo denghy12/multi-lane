@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
 
+新增 pcps_h_train.py 与 full 调度，复用图计算梯度检查，10 轮正式 Full 按步使用 100 份折外快照。验证旧类别参数不变且当前各参数组真实更新。
+
+## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
+
 新增 pcps_h_path.py 和 run_pcps_h.sh path，pcps_oof_shared.fit_joint 可选回调只记录每步选择器，不改变既有优化。复用 guard 和 OOF 归档，折外更新 100 步复核 G/G10/G0。
 
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
