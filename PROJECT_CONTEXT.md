@@ -1,3 +1,7 @@
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
+从 c7794b9 建立 codex/pcps-oof-b5c3，EMOTIC B5-C3 seed 1。固定标准化输入，原图七折。A 和 D 复现已有 E、Q10，B/C 从 CLIP 开始联合训练，E/F 共享折外 PCPS，G 检验端到端的折外融合。
+
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
 codex/pcps-paf-b5c3 已完成。EMOTIC B5-C3 seed 1，原 E 的 Val 最终/平均 44.1062/51.7821，Test 33.8967/41.2909。仅额外混合 10% 图文教师 logit 的 Test 34.1672/41.5970。按教师方向接纳一半 Q10 Full 分数差并混合教师的 Val 44.2493/52.0691，Test 34.1817/41.6122。相对同等图文对照为 +0.0145/+0.0153，原图配对区间均含零。
