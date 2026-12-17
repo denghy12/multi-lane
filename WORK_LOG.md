@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
+新增 pcps_oof_gap.py，按阶段同一批人物分别计算全量模型和未见该图的折模型的新增类别 mAP，也逐折单算避免跨模型分数尺度影响。
+
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
 pcps_oof_analysis.py 同步重抽同一原图内全部人物，每个 split 1000 次，复核累计评估与官方 mAP 一致。
 
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
