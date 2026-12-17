@@ -30,6 +30,9 @@ case "$phase" in
         CUDA_VISIBLE_DEVICES=0 "$py" -u -m scripts.emotic.pcps_oof_joint smoke 0
         run8 pcps_oof_joint train -1
         ;;
+    shared)
+        run8 pcps_oof_shared fit 0
+        ;;
     *) exit 2 ;;
 esac
 date
