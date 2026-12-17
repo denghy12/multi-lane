@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+七个新方案的门控按阶段并行拟合，首三阶段已通过 E 门控参数复核。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 7 折首阶段均已从 checkpoint 恢复，折外合计 6541 条，同一原图的完整人物名单与归档一致。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1

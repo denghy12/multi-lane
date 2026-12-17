@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+guard_eval.py、run_guard_eval.sh 核验 64 个分支产物，封存 Validation 后才生成 Test 归一化视图并评估。额外保留固定融合、直接复用 E 门控、同图换人和单支对照。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 guard_fit.py 逐阶段以 FP64 原图等权 BCE 训练七种门控，复核 E 的权重。run_guard_stack.sh 分配每个阶段一张 GPU，分阶段等待检查点。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1

@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+评估结束后对照 E、历史联合训练 F、Frozen、三个 Q 限幅和三个 R 残差，留意小数点后差异。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 核对全部折外人数、E 门控误差和验证预测，封存后才读取 Test。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
