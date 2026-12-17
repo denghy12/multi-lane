@@ -1,18 +1,6 @@
 ## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
 
-增加只读脚本 pcps_h_exposure.py。验证和测试策略已锁定，按相同的当期正标签过滤条件检查全图分支在已见和未见图片的变化。
-
-## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
-
-新增 pcps_h_eval.py，复用原 prefix 指标与配对抽样。先逐人复现归档 G、G10、G0，再用相同像素推理重算成对冻结对照，选择性补充仅比较同一 Full 开关 PCPS 的分数差。
-
-## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
-
-新增 pcps_h_train.py 与 full 调度，复用图计算梯度检查，10 轮正式 Full 按步使用 100 份折外快照。验证旧类别参数不变且当前各参数组真实更新。
-
-## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
-
-新增 pcps_h_path.py 和 run_pcps_h.sh path，pcps_oof_shared.fit_joint 可选回调只记录每步选择器，不改变既有优化。复用 guard 和 OOF 归档，折外更新 100 步复核 G/G10/G0。
+从 a0094a0 单独创建 codex/pcps-h-b5c3。服务器 multi-lane-main-pcps-h 使用 scripts/emotic/run_pcps_h.sh。21f1126 path 跑七折轨迹，和上轮 8 阶段三门控及 PCPS 最终参数差均为 0。1a4ae62 full 训练三组共 24 个阶段权重，当前适配器、选择器、提示与分类头均更新，旧任务不变。每组 4650 步，10 轮、batch 64、Adam 0.000125、Adapter 0.000004、余弦退火。7760c75 eval 先封存 Val 再测 Test，每个划分 1000 次原图配对抽样。ad6b469 exposure 独立核对当前类别全图分支表现。6 项单测、两次 smoke、训练、评估和诊断均通过。主项目同步了 output/pcps_h/seed1/ 和 logs/pcps_h/seed1/，本地报告为 output/pcps_h/seed1/analysis/PCPS-H-B5C3-seed1.md。
 
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
