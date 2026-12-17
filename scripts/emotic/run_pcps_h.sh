@@ -62,6 +62,11 @@ case "$phase" in
         CUDA_VISIBLE_DEVICES="" "$py" -u -m scripts.emotic.pcps_h_eval report
         CUDA_VISIBLE_DEVICES="" "$py" -u -m scripts.emotic.pcps_h_eval intervals
         ;;
+    exposure)
+        test -s "$out/validation_seal.json"
+        mkdir -p "$out/analysis"
+        run8 pcps_h_exposure inspect 0
+        ;;
     *) exit 2 ;;
 esac
 date
