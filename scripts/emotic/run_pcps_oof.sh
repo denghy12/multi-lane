@@ -33,6 +33,17 @@ case "$phase" in
     shared)
         run8 pcps_oof_shared fit 0
         ;;
+    gates)
+        run8 pcps_oof_eval fit 0
+        ;;
+    score)
+        if [ ! -s "$out/validation_seal.json" ];then
+            run8 pcps_oof_eval val 0
+            CUDA_VISIBLE_DEVICES=0 "$py" -u -m scripts.emotic.pcps_oof_eval seal
+        fi
+        run8 pcps_oof_eval test 0
+        CUDA_VISIBLE_DEVICES=0 "$py" -u -m scripts.emotic.pcps_oof_eval report
+        ;;
     *) exit 2 ;;
 esac
 date

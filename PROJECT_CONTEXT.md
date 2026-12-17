@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
+共享组已通过真实数据 smoke 并启动。固定原始融合、同等 10% 教师、上一轮 Mix_D、同配置替换 PCPS 四类比较，Test 不选参。
+
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
 B/C 首阶段折外数据开始落盘，CUDA Graph 实际生效。
 
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
