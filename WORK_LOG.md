@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+09:44:07 正式训练，09:53:07 测试结束。03becc6 启动，4716706 修正历史归档中的额外对照行并恢复七折，d87d906 门控，9463f08 评估。保留首次启动器 train.status=1，恢复 folds、stack、evaluation 均为 0。逐一核验 64 份检查点、111600 步、243 项封存摘要、七折名单全覆盖无重复，独立 mAP 最大误差 2.14e-14 以内。日志和结果已同步本地主工作树，汇总与 2000 次配对区间位于 output/pcps_guard/seed1/analysis/。新目录可依次运行 bash scripts/emotic/run_pcps_guard.sh、bash scripts/emotic/run_guard_stack.sh、bash scripts/emotic/run_guard_eval.sh。也可在前一阶段已创建状态文件后启动下一阶段并发等待。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 guard_eval.py、run_guard_eval.sh 核验 64 个分支产物，封存 Validation 后才生成 Test 归一化视图并评估。额外保留固定融合、直接复用 E 门控、同图换人和单支对照。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
