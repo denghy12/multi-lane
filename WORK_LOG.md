@@ -1,3 +1,7 @@
+## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
+
+新增 pcps_h_path.py 和 run_pcps_h.sh path，pcps_oof_shared.fit_joint 可选回调只记录每步选择器，不改变既有优化。复用 guard 和 OOF 归档，折外更新 100 步复核 G/G10/G0。
+
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
 代码与运行记录在独立实验分支 codex/pcps-oof-b5c3。服务器工作树 multi-lane-main-pcps-oof。训练使用 ca5c101 完成首阶段，780296d 以 CUDA Graph 接续，00e64ef 训练共享组，b1a1b46 拟合分阶段门控，75631ce 完成评估和配对分析。脚本为 scripts/emotic/pcps_oof_{joint,shared,eval,analysis,gap}.py 和 run_pcps_oof.sh。复用相邻工作树冻结 Full、CLIP 标准化缓存、身体、人脸、文本参考及七折名单。每个阶段的全量与 7 折均训练 30 轮，批量 64，各 13,950 次更新。共享组首轮 smoke 遇到 GPU bincount 非确定性，改 CPU 计数后 smoke 通过。

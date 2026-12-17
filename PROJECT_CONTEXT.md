@@ -1,3 +1,7 @@
+## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
+
+独立实验分支 codex/pcps-h-b5c3 从 a0094a0 创建。固定原图 K7，H/H10 更新正式 Full，H0 同预算无 PCPS。每阶段独立对照对应的原 CVEA，旧阶段不重训。
+
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
 codex/pcps-oof-b5c3 在独立工作树完成 8 卡训练和 Val/Test，评估版本 75631ce。上一轮原 CVEA 本轮记 A，冻结 Q10 记 D。B/C 联合更新 Full 当前阶段和 PCPS、七折学门控，C 另有 Q10 限幅。E/F 冻结折视觉模型，用七折特征学共享 PCPS，复用 A 门控。G/G10 联合学共享 PCPS 与门控，G0 为同条件无 PCPS。均为原图跨阶段七折，测试单模型。

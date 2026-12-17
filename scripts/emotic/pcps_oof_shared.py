@@ -224,7 +224,7 @@ def joint_loss(x,s,z,g,check=False):
     return (F.binary_cross_entropy_with_logits(output,s.y,reduction='none').mean(1)*s.weight).sum()
 
 
-def fit_joint(x,bank,models,smoke):
+def fit_joint(x,bank,models,smoke,observe=None):
     opt = torch.optim.Adam(bank.parameters(),lr=.0004,foreach=True)
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt,100)
     nets = [p for g in models for p in g.network.parameters()]
@@ -254,6 +254,8 @@ def fit_joint(x,bank,models,smoke):
         gate.step()
         opt.step()
         decay.step()
+        if observe is not None:
+            observe(step)
         hist.append(dict(step=step,loss=sums.tolist(),maximum=peak.tolist()))
         if step in (1,10,25,50,75,100):
             print('G/G10/G0',x.task,hist[-1],flush=True)
