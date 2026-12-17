@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+复现时执行 python -m scripts.emotic.pcps_paf，依次 smoke、val 0 至 7、lock、test 0 至 7、report。Test 前锁 f2c45a2ff018，先前目录保存第一轮结果。增加 pcps_paf_analysis.py，核对分数公式、分阶段指标、归因和按原图配对区间。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 第一轮 Validation 仅回加一半 Full 差值为 44.1205 / 51.8393，E 为 44.1062 / 51.7821，加入 10% 图文参考为 44.2385 / 52.0298。完整差值削弱该收益，Test 尚未解封。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1

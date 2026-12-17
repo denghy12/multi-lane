@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+收益主要来自图文教师分数混合。仅以同等图文对照计算 PCPS 净贡献，当前单一种子，不将 Test 用于重新选型。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 保留第一轮结果。预设第二轮按修正方向与场景之外的证据分组，分别核对单独图文参考、PCPS 和组合，以第一轮相同准则封存。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1

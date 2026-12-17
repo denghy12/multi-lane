@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+9e8535f，第二轮四项测试、首阶段复现、7 折缓存检查及 8 阶段 Val/Test 完成。封存验证集主方案 mix_teacher_agree、对照 text_0.1、纯条件修正 teacher_agree。Test 最终 / 平均 mAP 分别为 34.1817 / 41.6123、34.1672 / 41.5970、33.9375 / 41.3557。E 为 33.8967 / 41.2909。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 ac2efab 七折训练和验证完成。单元测试 3/3，八阶段均复现 E、Q10、复用门控和原分数差。仅用七折留出图的原生固定融合残差拟合岭回归。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
