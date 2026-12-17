@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+从 f9c6197 创建独立工作树。ac2efab 首轮七折与验证，9e8535f 方向判断、四项单测和 8 阶段验证封存后 Test，51cf780 配对重采样，4cb12a3 完整名单与人物交换。Test 910 张原图上交换前后同图排序差 +0.1861 个百分点，区间 [−0.4161,+0.7694]。缓存复用，无视觉重训。日志与结果已同步本机主目录 logs/pcps_paf/seed1、output/pcps_paf/seed1，核验 33 项封存文件与 34 个 NPZ。报告在 output/pcps_paf/seed1/analysis/PCPS-PAF.md。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 Test 全部 3682 张原图共有 5369 个名单人物，5368 人计分。修正单/多人切片为完整名单，单独评估同图且人脸可用性相同的人物交换 PCPS，固定个人的 E 与图文参考。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1

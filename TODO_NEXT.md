@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+保留 E 与 10% 图文增强对照，冻结配置跨 seed 验证。PCPS 的独立贡献尚不确定。优先检查人脸不可靠场景和只用当期可见标签的同图人物排序监督，留意同图交换结果。暂不以单种子替换论文主表，不合并 main。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 复核分组和角色交换，不增加候选，保留锁定 Test 和已有 2000 次原图配对重采样。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
