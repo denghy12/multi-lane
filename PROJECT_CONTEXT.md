@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+主方案相对 E 的 Test 增益 95% 原图重采样区间为最终 [0.1225,0.4179]、平均 [0.1457,0.4772]。相对同等图文参考的两个区间均跨零。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 9e8535f，第二轮四项测试、首阶段复现、7 折缓存检查及 8 阶段 Val/Test 完成。封存验证集主方案 mix_teacher_agree、对照 text_0.1、纯条件修正 teacher_agree。Test 最终 / 平均 mAP 分别为 34.1817 / 41.6123、34.1672 / 41.5970、33.9375 / 41.3557。E 为 33.8967 / 41.2909。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1

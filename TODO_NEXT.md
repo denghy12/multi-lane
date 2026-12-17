@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+复核分组和角色交换，不增加候选，保留锁定 Test 和已有 2000 次原图配对重采样。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 收益主要来自图文教师分数混合。仅以同等图文对照计算 PCPS 净贡献，当前单一种子，不将 Test 用于重新选型。
 
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
