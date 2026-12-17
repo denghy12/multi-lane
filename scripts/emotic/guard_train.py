@@ -111,9 +111,18 @@ def capture(net,bank,cache,r,idx,cond,t,f,source,deliver):
     ref=original_path(split,t,f)
     meta=checked(ref)
     with np.load(ref) as a:
-        ids=a['roster_ids']
+        # Fold archives can include a cyclic seen control as well as the
+        # held-out roster. Only take the actual holdout images for stacking.
+        keep=np.ones(len(a['roster_ids']),bool)
+        if f>=0:
+            held=source.folds['folds'][f]['task_holdouts'][str(t)]['holdout_images']
+            take=np.isin(a['image_ids'],held)
+            assert sorted(a['image_ids'][take])==sorted(held)
+            keep=np.repeat(take,a['counts'])
+        ids=a['roster_ids'][keep]
         np.testing.assert_array_equal(ids,r['ids'][deliver])
-        native=(a['cls'][:,0] if split=='train' else a['cls'][:,t,0])
+        np.testing.assert_array_equal(a['roster_reliable'][keep],r['face'][deliver])
+        native=(a['cls'][keep,0] if split=='train' else a['cls'][keep,t,0])
         if f>=0:
             np.testing.assert_array_equal(a['head_weight'][0],net.head.weight[list(task_indices(t))].cpu().numpy())
     base=torch.from_numpy(native).float().cuda()

@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+以独立 folds.status 和全量检查点、64 份训练记录为准，保留首次失败日志。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 重新运行两任务接入检查，核验全部条件和冻结参数。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1

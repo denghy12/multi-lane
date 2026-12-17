@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+按原图留出白名单先过滤归档，核验人物顺序和人脸掩码；只恢复七折特征提取及后续任务。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 将对照路径第 10 块的输入显式转换为 FP32，保持实际训练计算不变。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
