@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
+pcps_oof_analysis.py 同步重抽同一原图内全部人物，每个 split 1000 次，复核累计评估与官方 mAP 一致。
+
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
 新增 pcps_oof_eval.py 与 gates/score，折外门控按原图等权；复核 A/D、固定门控、Mix_D 和 TextOnly 逐样本一致性。验证封存后按阶段 8 卡并行评测。
 
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1

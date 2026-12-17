@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
+每项方法对照不同。B/C 看 A 和 D；E/F 对齐 Frozen_A/D_A；G 和 G10 看 G0；同一残差规则比较 Mix_D 及 TextOnly。只看 seed 1，不据此宣称跨种子稳定性。
+
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
 先拟合 B/C 已完成阶段的门控。检查新方法相对同等图文和门控对照是否有收益，区分最终与八阶段平均。
 
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
