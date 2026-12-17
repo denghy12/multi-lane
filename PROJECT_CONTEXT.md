@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+ac2efab 七折训练和验证完成。单元测试 3/3，八阶段均复现 E、Q10、复用门控和原分数差。仅用七折留出图的原生固定融合残差拟合岭回归。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 在 f9c6197 基础上新建 codex/pcps-paf-b5c3。冻结 E、Q10 与原图七折教师，核对原始 Full、固定实际权重、固定门控参数及重新拟合之间的差异。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1

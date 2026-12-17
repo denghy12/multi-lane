@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import torch
 
-from scripts.emotic.pcps_paf import candidates, center, residual_fit
+from scripts.emotic.pcps_paf import candidates, center, residual_fit, selective
 
 
 class TestPCPSFusion(unittest.TestCase):
@@ -28,3 +28,13 @@ class TestPCPSFusion(unittest.TestCase):
                                      dict(mu=z[0], r0=z[:2], r1=z[:2]))
         for k, control in controls.items():
             np.testing.assert_array_equal(preds[k], e if control == 'E' else preds[control])
+
+    def test_complementary_routes(self):
+        e = np.array([[1., -2., 0.]])
+        shift = np.array([[2., 1., 2.]])
+        pred, ablate = selective(e, -e, .1*e, 2*e, shift)
+        for source in ['teacher', 'correction', 'fusion']:
+            pair = pred[source+'_agree'] + pred[source+'_other']
+            np.testing.assert_allclose(pair, 2*e + .5*shift)
+            self.assertEqual(ablate['mix_'+source+'_other'], 'text_0.1')
+        np.testing.assert_array_equal(pred['teacher_agree'] - e, [[1., 0., 0.]])

@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+第一轮 Validation 仅回加一半 Full 差值为 44.1205 / 51.8393，E 为 44.1062 / 51.7821，加入 10% 图文参考为 44.2385 / 52.0298。完整差值削弱该收益，Test 尚未解封。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 独立工作树，未改旧权重。入口 python -m scripts.emotic.pcps_paf。EMOTIC B5-C3 seed 1。按阶段使用历史七折训练，主指标为验证集 Last 与 Avg mAP 等权。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1

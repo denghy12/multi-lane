@@ -100,6 +100,24 @@ def compare_teacher(e, teacher, lam):
     return (1 - lam) * e + lam * teacher
 
 
+def selective(e, original, no_text, teacher, delta):
+    """Use per-person scores from this task only. Compare both complementary masks."""
+    pred, controls = {}, {}
+    directions = {'correction': e-no_text, 'teacher': teacher-e, 'fusion': e-original}
+    for source, direction in directions.items():
+        aligned = direction * delta > 0
+        for route, mask in [('agree', aligned), ('other', ~aligned)]:
+            change = .5 * delta * mask
+            label = f'{source}_{route}'
+            pred[label] = e + change
+            controls[label] = 'E'
+            pred['mix_' + label] = compare_teacher(e + change, teacher, .1)
+            controls['mix_' + label] = 'text_0.1'
+    pred['mix_half'] = compare_teacher(e+.5*delta, teacher, .1)
+    controls['mix_half'] = 'text_0.1'
+    return pred, controls
+
+
 def candidates(e, delta, private, teacher, h, fit):
     """Return scores and the matched ablation without PCPS for each candidate."""
     pred, controls = {}, {}
@@ -138,10 +156,12 @@ def stage(split, t, smoke=False):
     elif SEAL.exists():
         raise RuntimeError('Validation sealed')
     g, qg = load_gate(t)
-    if split == 'val':
+    if split == 'val' and not (ROOT/f'fit/task{t}.json').exists():
         train(t, g)
     path = ROOT/f'fit/task{t}.npz'
-    fitsha = cap.checked(path)['sha256']
+    trained = cap.checked(path)
+    assert trained['config'] == CONFIG and trained['task'] == t
+    fitsha = trained['sha256']
     with np.load(path) as a:
         fit = dict(a)
     d = gf.load(split, t)
@@ -172,6 +192,9 @@ def stage(split, t, smoke=False):
     private = center(dz, s.roster_inverse)[s.score_rows].numpy()
     teacher = torch.logit(torch.as_tensor(d.q).double(), eps=1e-6)[s.score_rows].numpy()
     pred, controls = candidates(e, delta, private, teacher, h[s.score_rows].numpy(), fit)
+    extra, refs = selective(e, ref['raw_E'], r0, teacher, delta)
+    pred.update(extra)
+    controls.update(refs)
     rows = s.inverse.numpy()
     mean_full = g.effective(w[s.inverse], s.reliable)[:, 0].mean(1).numpy()
     diag = {k: moments(v, delta) for k, v in {
@@ -258,8 +281,10 @@ def lock():
     # Select one overall route and a PCPS-only route without additional teacher mixing.
     primary = max(controls, key=lambda k: value(m[k]))
     pure = max((k for k in controls if controls[k] == 'E'), key=lambda k: value(m[k]))
-    test = list(dict.fromkeys((*CONTROLS, primary, controls[primary], pure)))
-    payload = dict(primary=primary, without=controls[primary], pure=pure, test=test,
+    first = max((k for k in controls if k.startswith(('direct_', 'private_', 'ridge', 'text_'))),
+                key=lambda k: value(m[k]))
+    test = list(dict.fromkeys((*CONTROLS, primary, controls[primary], pure, first, controls[first], 'text_0.1')))
+    payload = dict(initial=first, primary=primary, without=controls[primary], pure=pure, test=test,
                    config=CONFIG, files=manifest(), script=gd.sha256_file(Path(__file__)))
     if SEAL.exists():
         assert cap.read(SEAL) == payload

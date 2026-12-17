@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
 
+保留第一轮结果。预设第二轮按修正方向与场景之外的证据分组，分别核对单独图文参考、PCPS 和组合，以第一轮相同准则封存。
+
+## 2026-12-17 PCPS and PAF fusion / B5-C3 seed 1
+
 先复现 E 和 Q10，再封存验证集选择及对照。Test 只读锁定方案与预设诊断。用同图排序及原图配对区间检验。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
