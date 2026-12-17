@@ -193,12 +193,12 @@ def evaluate(split,t):
              crossfit=gd.sha256_file(cf.fitted(t))),**out)
     print('validated historical predictions and new arms',split,t,flush=True)
 
-def report(split):
-    parts = {k:[] for k in NAMES}
+def report(split,*,base=BASE,names=NAMES,config=CONFIG,locate=output):
+    parts = {k:[] for k in names}
     hist = []
     for t in range(8):
-        p = output(split,t)
-        assert gd.checked(p)['config']==CONFIG
+        p = locate(split,t)
+        assert gd.checked(p)['config']==config
         with np.load(p) as a:
             if t==0:
                 common = {k:a[k] for k in ('ids','targets','images','face')}
@@ -224,7 +224,7 @@ def report(split):
                          conflict=conflict,reliable=face,missing=~face).items()}
         hist.append(dict(task=t,metrics=metrics,rank=ranking,slices=slices))
     summary = {k:dict(final_mAP=hist[-1]['metrics'][k]['mAP'],
-               average_mAP=float(np.mean([h['metrics'][k]['mAP'] for h in hist]))) for k in NAMES}
+               average_mAP=float(np.mean([h['metrics'][k]['mAP'] for h in hist]))) for k in names}
     past = gd.read(ROOT/f'predictions/{split}/prefix8.json')['methods']
     for k,ref in [('A','E'),('D','Q10')]:
         for m,v in summary[k].items():
@@ -235,9 +235,9 @@ def report(split):
         a = hist[-1]['metrics'][k]
         r = hist[-1]['rank'][k]['accuracy']
         text.append(f"|{k}|{m['final_mAP']:.4f}|{m['average_mAP']:.4f}|{a['cF1']:.3f}|{a['oF1']:.3f}|{r:.3f}|")
-    (BASE/split/'summary.md').write_text('\n'.join(text)+'\n')
+    (base/split/'summary.md').write_text('\n'.join(text)+'\n')
     print('\n'.join(text),flush=True)
-    gd.write_json(BASE/split/'prefix8.json',dict(methods=summary,stages=hist,config=CONFIG))
+    gd.write_json(base/split/'prefix8.json',dict(methods=summary,stages=hist,config=config))
     return summary
 
 

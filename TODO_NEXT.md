@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
 
+直接融合和图文补充分别按验证 Last 与 Avg 的均值锁定，之后运行 Test 和原图级配对重采样。
+
+## 2026-12-17 PCPS H/H10 / B5-C3 seed 1
+
 先跑 3 个 minibatch 的 H/H10/H0 smoke，验证梯度、限幅和参数隔离后分卡全跑。
 
 ## 2026-12-17 PCPS H/H10 / B5-C3 seed 1

@@ -39,28 +39,28 @@ def run(job):
     return np.stack(draws)
 
 
-def main():
+def main(*,base=BASE,lock_path=SEAL,out=OUT,check=verify,locate=output,arms=ARMS,compare=COMPARE):
     torch.set_num_threads(1)
-    lock = gd.read(SEAL)
-    OUT.mkdir(exist_ok=True,parents=True)
+    lock = gd.read(lock_path)
+    out.mkdir(exist_ok=True,parents=True)
     point = {}
     for split in ('val','test'):
         parts = []
-        summary = gd.read(BASE/split/'prefix8.json')['methods']
+        summary = gd.read(base/split/'prefix8.json')['methods']
         for t in range(8):
-            verify(t)
-            p = output(split,t)
+            check(t)
+            p = locate(split,t)
             gd.checked(p)
             with np.load(p) as z:
                 if t==0:
                     y,ids,images = z['targets'],z['ids'],z['images']
                 np.testing.assert_array_equal(ids,z['ids'])
                 np.testing.assert_array_equal(y,z['targets'])
-                parts.append(np.stack([z[k] for k in ARMS]))
+                parts.append(np.stack([z[k] for k in arms]))
         a = np.concatenate(parts,axis=2)
         DATA[split] = list(groups(images).values()),y,a
         point[split] = metrics(a,y,np.arange(len(y)))
-        for i,k in enumerate(ARMS):
+        for i,k in enumerate(arms):
             np.testing.assert_allclose(point[split][:,i],[summary[k]['final_mAP'],
                             summary[k]['average_mAP']],rtol=0.,atol=1e-6)
         print(split,len(DATA[split][0]),'images',len(y),'people, matched mAP',flush=True)
@@ -70,13 +70,13 @@ def main():
     data = []
     for split in ('val','test'):
         v = np.concatenate([r for job,r in zip(jobs,results) if job[0]==split])
-        for k,ref in COMPARE:
-            i,j = ARMS.index(k),ARMS.index(ref)
+        for k,ref in compare:
+            i,j = arms.index(k),arms.index(ref)
             delta = v[:,:,i]-v[:,:,j]
             lower,upper = np.percentile(delta,[2.5,97.5],axis=0)
             diff = point[split][:,i]-point[split][:,j]
             data.append([split,k,ref,len(delta),*np.stack((diff,lower,upper),axis=-1).ravel()])
-    with (OUT/'paired.csv').open('w',newline='') as stream:
+    with (out/'paired.csv').open('w',newline='') as stream:
         writer = csv.writer(stream)
         writer.writerow('split method control draws last last_lo last_hi avg avg_lo avg_hi'.split())
         writer.writerows(data)

@@ -52,6 +52,16 @@ case "$phase" in
         for pid in "${pids[@]}";do wait "$pid" || rc=1;done
         test "$rc" = 0
         ;;
+    eval)
+        test "$(cat "$log/full.status")" = 0
+        if ! [ -s "$out/validation_seal.json" ];then
+            run8 pcps_h_eval val 0
+            CUDA_VISIBLE_DEVICES="" "$py" -u -m scripts.emotic.pcps_h_eval seal
+        fi
+        run8 pcps_h_eval test 0
+        CUDA_VISIBLE_DEVICES="" "$py" -u -m scripts.emotic.pcps_h_eval report
+        CUDA_VISIBLE_DEVICES="" "$py" -u -m scripts.emotic.pcps_h_eval intervals
+        ;;
     *) exit 2 ;;
 esac
 date
