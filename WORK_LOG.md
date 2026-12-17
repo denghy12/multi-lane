@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
+折外 smoke 在 GPU bincount 确定性检查中止，原图计数转到 CPU，保留全局确定性。
+
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
 新增 pcps_oof_shared.py，按原图校验 7 折覆盖、各折原分类器和三路文本修正，G 组按图等权，首步验证与原有融合计算一致。
 
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1

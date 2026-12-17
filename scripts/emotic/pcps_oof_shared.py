@@ -119,9 +119,9 @@ def load_oof(t,source):
     template.pca_center.copy_(mu)
     template.pca_basis.copy_(basis[:,:template.pca_basis.shape[1]])
     local = template._input(SimpleNamespace(image_means=means,face_fraction=frac))[:,template.pca_basis.shape[1]:]
-    n = torch.bincount(owner)
+    n = torch.bincount(owner.cpu()).cuda()
     im = owner[rows]
-    scored_counts = torch.bincount(im,minlength=len(n))
+    scored_counts = torch.bincount(im.cpu(),minlength=len(n)).cuda()
     assert (scored_counts>0).all() and len(im)==len(truth)
     assert len(truth)==len(persons) and len(n)==len(images)
     valid = cat(v[0].reliable for v in vars_).cuda()
@@ -192,7 +192,7 @@ def groups(counts,score_counts,limit=384):
 
 def chunks(x):
     p=s=h=0
-    for n,m,k in groups(x.count.tolist(),torch.bincount(x.im).tolist()):
+    for n,m,k in groups(x.count.tolist(),torch.bincount(x.im.cpu()).tolist()):
         rows = x.rows[s:s+m]-p
         owners = x.owner[p:p+n]-h
         assert torch.equal(owners[rows],x.im[s:s+m]-h)

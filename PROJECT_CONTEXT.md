@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
 
+B/C 首阶段折外数据开始落盘，CUDA Graph 实际生效。
+
+## 2026-12-17 PCPS OOF / B5-C3 seed 1
+
 七折共享训练独立于 B/C。E/F 只更新 PCPS，G/G10 联合更新 PCPS 与门控，G0 同条件只更新门控。
 
 ## 2026-12-17 PCPS OOF / B5-C3 seed 1
