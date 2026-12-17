@@ -1,3 +1,7 @@
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
+独立分支 codex/pcps-guard-b5c3 基于 ae051d1。B5-C3 seed 1，冻结历史 Full 八阶段与七折，七个受控配置为 Frozen、Q01/05/10、R01/05/10。共享标准化场景缓存，不改旧模型。
+
 ## 2026-12-17 PCPS B5-C3 seed 1
 
 服务器独立目录 /mnt/haoyuan/workspace/multi-lane-main-pcps-b5c3，exp/pcps-b5c3-seed1。仅 EMOTIC B5-C3 seed 1，8 张卡并行全量部署与七折。训练 833b36b（tmux pcps_b5c3），队列 ea4e9a7（pcps_eval），后续评估使用 b4a5948 的分析代码。A–G 与 Constant、BodyOnly、Late 共十组。没有合入 main。 首阶段正式验证已通过，F 低于 E，仍按相同配置跑完八阶段。
