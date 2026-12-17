@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+新增 guard_train.py、run_pcps_guard.sh 和 test_guard.py，按阶段缓存 Full 前缀和后两块的冻结读取，共用七组矩阵运算，各组梯度隔离。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 检查原始七折图像分配、原始 Full 检查点与训练条件缓存。新增 multi_lane/track_a/pcps_guard.py 和 scripts/emotic/guard_data.py。实验输出与日志使用 pcps_guard/seed1 子目录。
 
 ## 2026-12-17 PCPS B5-C3 seed 1

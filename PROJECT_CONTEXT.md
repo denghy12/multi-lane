@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+64 个历史检查点与 7 折身份摘要复核通过，缓存标准化 TRAIN 12915 图、Validation 1705 图。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 独立分支 codex/pcps-guard-b5c3 基于 ae051d1。B5-C3 seed 1，冻结历史 Full 八阶段与七折，七个受控配置为 Frozen、Q01/05/10、R01/05/10。共享标准化场景缓存，不改旧模型。
 
 ## 2026-12-17 PCPS B5-C3 seed 1
