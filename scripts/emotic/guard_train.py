@@ -250,7 +250,7 @@ def smoke():
             delta=arm.up(arm.down(q).tanh()*F.gelu(arm.cond(cond[person]))[:,None])
             outputs=[]
             for off in (None,delta[None]):
-                h=net._lane_block(block,x,state,[t],9,query_delta=off)
+                h=net._lane_block(block,x.float(),state.float(),[t],9,query_delta=off)
                 for i in [10,11]:
                     with torch.autocast('cuda',dtype=torch.float16):
                         x0=net.visual_encoder.transformer.resblocks[9](x.transpose(0,1)).transpose(0,1) if i==10 else net.visual_encoder.transformer.resblocks[10](x0.transpose(0,1)).transpose(0,1)

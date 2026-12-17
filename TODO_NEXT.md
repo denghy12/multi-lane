@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+重新运行两任务接入检查，核验全部条件和冻结参数。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 运行单测、全量第 1 阶段与留出第 2 阶段试跑。通过后正式八卡，逐阶段拟合门控和评估。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1

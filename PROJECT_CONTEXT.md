@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+首次非零偏移复核发现参考路径的半精度图像与单精度查询不匹配，尚未进入正式训练。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 64 个历史检查点与 7 折身份摘要复核通过，缓存标准化 TRAIN 12915 图、Validation 1705 图。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1

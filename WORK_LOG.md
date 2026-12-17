@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+将对照路径第 10 块的输入显式转换为 FP32，保持实际训练计算不变。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 新增 guard_train.py、run_pcps_guard.sh 和 test_guard.py，按阶段缓存 Full 前缀和后两块的冻结读取，共用七组矩阵运算，各组梯度隔离。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
