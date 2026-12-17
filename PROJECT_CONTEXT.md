@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+7 折首阶段均已从 checkpoint 恢复，折外合计 6541 条，同一原图的完整人物名单与归档一致。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 全量训练正常，7 个折的首阶段权重已保存。历史折档案同时含已见的对照图，首次提取时人数检查拦截。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1

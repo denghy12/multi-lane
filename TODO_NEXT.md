@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+核对全部折外人数、E 门控误差和验证预测，封存后才读取 Test。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 以独立 folds.status 和全量检查点、64 份训练记录为准，保留首次失败日志。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1

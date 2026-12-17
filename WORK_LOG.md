@@ -1,5 +1,9 @@
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
 
+guard_fit.py 逐阶段以 FP64 原图等权 BCE 训练七种门控，复核 E 的权重。run_guard_stack.sh 分配每个阶段一张 GPU，分阶段等待检查点。
+
+## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
+
 按原图留出白名单先过滤归档，核验人物顺序和人脸掩码；只恢复七折特征提取及后续任务。
 
 ## 2026-12-17 PCPS frozen Full / B5-C3 seed 1
