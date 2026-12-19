@@ -116,7 +116,10 @@ def run(mode, fold, task, smoke=False, adopt=False):
         assert mode=='online' and task==0 and not smoke
         old = BASE/f'branches/fold{fold}'
         ref = read(old/'config.json')
-        assert ref==configuration(input_paths(),'formal',fold,BASE/'folds.json',5353,2)
+        expected=configuration(input_paths(),'formal',fold,BASE/'folds.json',5353,2)
+        # The strict branch hardcoded 5 in this label. The original K7 run used c26cc1d.
+        expected['image_split']='task0_7fold_whole_original'
+        assert ref==expected
         assert ref['equal_updates']==cfg['equal_updates']
         assert all(ref[k]==cfg[k] for k in ('workers','deterministic_algorithms','mode','version'))
         roles = {n:('excluded' if n not in plan else 'fusion' if plan[n]==fold else 'branch')
