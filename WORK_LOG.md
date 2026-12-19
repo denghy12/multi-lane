@@ -3998,3 +3998,5 @@ CLIP patch concat: 32.8635/39.8831/47.0667/20.2515
 ## 2026-12-19 B5-C3 Seed 1 分折公平性
 
 分支 codex/d9-fold-fairness 从 95efd23 独立创建。先用 TRAIN 回放原分折，检查 Random 和 Online 的历史一致性、各折正负类及原图归属。对照沿用 Offline 和 MULTI-LANE，新增两组，仅在原图分折上有差异。输出 output/d9_fold_fair/seed1，日志 logs/d9_fold_fair/seed1。检查通过再训练。
+
+CPU 审计已通过。12915 张原图，16001 名监督人物。两种新方案每个前缀折归属均保持不变。训练逐阶段重建历史，正在核对 Online 七份 Task 0 与两组短跑。
