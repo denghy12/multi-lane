@@ -2320,3 +2320,7 @@ Online fold6 进入 Task 4 时 GPU0 上旧预取进程占用显存较多，首�
 验收输出新增 test_stages.tsv，包含每阶段测试人物数、类别数、mAP 和两项 F1。人物 ID 与旧基线按原图和人物编号共同匹配。
 
 论文统一计分先将 logits 转为 FP32 再计算 sigmoid，严格核对 final_method 的 8 个阶段。原始 FP64 验证封存单独留存。
+
+### B5-C3 Seed 1 公平性结论（已核验）
+
+Offline 隐藏未来训练任务后，Task 1 已见的 7475 张图中 2261 张改变分折。Random、Online 所有前缀均无变动，三组均未跨折，同一阶段各折正负类均有覆盖。Online 的 Last / Avg mAP 为 33.8135 / 41.1951，比 Offline 低 0.0832 / 0.0958 点，比 MULTI-LANE 高 2.4151 / 2.9541 点。Random 为 33.7161 / 41.1135。新方案在各阶段的 mAP 都超过 MULTI-LANE。该对照支持不使用未来标签分折也可保持优势，仅限当前协议及种子。
