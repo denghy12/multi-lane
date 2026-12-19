@@ -26,6 +26,8 @@ case "$phase" in
     echo ok >"$L/smoke.status" ;;
   pixels) CUDA_VISIBLE_DEVICES="" "$P" -u -m scripts.emotic.d9_fair_pixels ;;
   teacher) CUDA_VISIBLE_DEVICES="" "$P" -u -m scripts.emotic.d9_fair_teacher ;;
+  finish) "$P" -u -m scripts.emotic.d9_fair_finish ;;
+  replay) CUDA_VISIBLE_DEVICES="" "$P" -u -m scripts.emotic.d9_fair_eval replay ;;
   train) "$P" -u -m scripts.emotic.d9_fair_queue ;;
   *) exit 2 ;;
 esac
