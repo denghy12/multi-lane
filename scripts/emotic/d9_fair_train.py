@@ -223,7 +223,13 @@ if __name__=='__main__':
     root=ROOT/args.mode/'branches'/f'fold{args.fold}'
     root.mkdir(parents=True,exist_ok=True)
     with (root/'train.lock').open('a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_NB|fcntl.LOCK_EX)
+        # A manually resumed fold and the queue can meet at the same stage.
+        # Serialize them and recheck the sealed checkpoint before touching CUDA.
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        marker=root/f'done/task{args.task}.json'
+        if marker.exists() and not (args.adopt or args.smoke):
+            require_digest(root/f'compact_checkpoints/task{args.task}.pth',read(marker)['sha256'])
+            raise SystemExit(0)
         try:
             run(**vars(args))
         except torch.cuda.OutOfMemoryError:
