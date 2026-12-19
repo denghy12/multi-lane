@@ -171,6 +171,11 @@ def run(mode, fold, task, smoke=False, adopt=False):
     from scripts.emotic.d9_fair_pixels import fast_source
     source=fast_source(source)
     train.DataLoader=functools.partial(DataLoader,collate_fn=collate)
+    if not smoke and len(history)<28:
+        from scripts.emotic.d9_fair_gpu import install
+        fallback=root/f'direct_task{task}.flag'
+        if not fallback.exists():
+            source=install(train,model,source,rows,collate)
     if smoke:
         rows=rows[:128]
         cfg['equal_updates']['tasks'][str(task)]['examples']=128
@@ -218,6 +223,7 @@ if __name__=='__main__':
         try:
             run(**vars(args))
         except torch.cuda.OutOfMemoryError:
+            (root/f'direct_task{args.task}.flag').touch()
             import traceback
             traceback.print_exc()
             raise SystemExit(75)
