@@ -45,8 +45,8 @@ class Augmented:
 
 class Lookahead:
     """Copy as the loader produces real batches, never delay batch 1 to fill a queue."""
-    def __init__(self,loader,depth):
-        self.loader,self.depth=loader,depth
+    def __init__(self,loader,depth,stream):
+        self.loader,self.depth,self.stream=loader,depth,stream
 
     def __len__(self):
         return len(self.loader)
@@ -54,7 +54,7 @@ class Lookahead:
     def __iter__(self):
         it=iter(self.loader)
         pending=queue.Queue(self.depth)
-        stream=torch.cuda.Stream()
+        stream=self.stream
         stop=threading.Event()
         def send(x):
             while not stop.is_set():
@@ -173,5 +173,7 @@ def install(train,model,source,rows,collate,*,probe=False):
         current.update(extra)
         return original(model,(current,y),classes,config,primary,adapters,optimizer,precision,*args,**kwargs)
     train.update_batch=update
-    train.DataLoader=lambda *a,**kw: Lookahead(DataLoader(*a,collate_fn=collate,**kw),depth)
+    # CUDA allocator blocks are specific to their stream. Reuse one queue across epochs.
+    copies=torch.cuda.Stream()
+    train.DataLoader=lambda *a,**kw: Lookahead(DataLoader(*a,collate_fn=collate,**kw),depth,copies)
     return Augmented(source,rows)

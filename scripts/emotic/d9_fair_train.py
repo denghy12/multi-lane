@@ -194,6 +194,10 @@ def run(mode, fold, task, smoke=False, adopt=False):
         scheduler.step()
         history.append(row)
         progress={k:v for k,v in row.items() if k!='sampling'}
+        progress['reserved_mib']=round(torch.cuda.memory_reserved()/2**20,1)
+        progress['device_free_mib']=int(torch.cuda.mem_get_info()[0]//2**20)
+        if progress['device_free_mib']<2400 or progress['reserved_mib']>10600:
+            torch.cuda.empty_cache()
         print(json.dumps(progress),flush=True)
         if smoke:
             assert row['updates']==2 and row['skipped']==0
