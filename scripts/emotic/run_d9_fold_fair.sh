@@ -24,6 +24,7 @@ case "$phase" in
       CUDA_VISIBLE_DEVICES="$gpu" "$P" -u -m scripts.emotic.d9_fair_train $item --smoke
     done
     echo ok >"$L/smoke.status" ;;
+  teacher) CUDA_VISIBLE_DEVICES="" "$P" -u -m scripts.emotic.d9_fair_teacher ;;
   train) "$P" -u -m scripts.emotic.d9_fair_queue ;;
   *) exit 2 ;;
 esac
