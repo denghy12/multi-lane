@@ -61,7 +61,12 @@ def main():
     assert read(ROOT/'validation_seal.json')==lock()
     status=audit_history()
     print('Training audit',status,flush=True)
-    ref,z,old=archived('test')
+    ref,_,old=archived('test')
+    per_task={'Ours-Offline':old['stages']}
+    with (ROOT/'val_table.tsv').open() as fp:
+        rows=list(csv.reader(fp,delimiter='\t'))[1:]
+        val={r[0]:np.array(r[1:],float) for r in rows}
+    np.testing.assert_allclose(val['Ours-Offline'],values(archived('val')[2]),rtol=0,atol=1e-8)
     with (ROOT/'test_table.tsv').open() as fp:
         line=list(csv.reader(fp,delimiter='\t'))
         table={r[0]:np.array(r[1:],float) for r in line[1:]}
@@ -79,7 +84,11 @@ def main():
                         np.testing.assert_array_equal(a[k],v)
                     np.testing.assert_allclose(table['Ours-'+m.title()],values(result),rtol=0,atol=1e-8)
                     require_digest(ROOT/'validation_seal.json',r['validation_seal'])
+                    per_task['Ours-'+m.title()]=result['stages']
+                else:
+                    np.testing.assert_allclose(val['Ours-'+m.title()],values(result),rtol=0,atol=1e-8)
             assert r['stages']==result['stages']
+            np.testing.assert_allclose(values(r),values(result),rtol=0,atol=1e-8)
     ordered=ref['row_ids'].argsort()
     order=ordered[ref['row_ids'][ordered]>=0]
     stages=[]
@@ -89,15 +98,28 @@ def main():
         x=a['scores'].float().numpy()
         use=order[ref['targets26'][order,:y.shape[1]].any(1)]
         np.testing.assert_array_equal(y,ref['targets26'][use,:y.shape[1]])
-        np.testing.assert_array_equal([p.split(':person=')[0] for p in a['sample_ids']],
-                 ['emotic:test:cvpr_emotic/'+p[5:].split('#person=')[0] for p in ref['roster_ids'][use]])
-        stages.append(metrics.mAP(y,x)[0])
-    pred=x>.5
-    tp=(pred&y.astype(bool)).sum(0)
-    total=pred.sum(0)+y.astype(bool).sum(0)
-    multi=[stages[-1],(200*tp/np.maximum(1,total)).mean(),200*tp.sum()/total.sum(),np.mean(stages)]
+        np.testing.assert_array_equal(a['sample_ids'],
+                 ['emotic:test:cvpr_emotic/'+p[5:].replace('#person=',':person=') for p in ref['roster_ids'][use]])
+        assert x.shape==y.shape and np.isfinite(x).all() and x.min()>=0 and x.max()<=1
+        pred=x>.5
+        tp=(pred&y.astype(bool)).sum(0)
+        total=pred.sum(0)+y.astype(bool).sum(0)
+        stages.append(dict(task=t,people=len(y),classes=y.shape[1],mAP=metrics.mAP(y,x)[0],
+                           cF1=(200*tp/np.maximum(1,total)).mean(),oF1=200*tp.sum()/total.sum()))
+    per_task['MULTI-LANE']=stages
+    multi=values(dict(last=stages[-1],avg_mAP=np.mean([s['mAP'] for s in stages])))
     np.testing.assert_allclose(table['MULTI-LANE'],multi,atol=1e-7,rtol=0)
+    assert set(per_task)==set(table)
+    with (ROOT/'test_stages.tsv').open('w',newline='') as out:
+        writer=csv.DictWriter(out,['method','task','people','classes','mAP','cF1','oF1'],delimiter='\t')
+        writer.writeheader()
+        for t in range(8):
+            for method in table:
+                s=per_task[method][t]
+                assert all(s[k]==stages[t][k] for k in ('task','people','classes'))
+                writer.writerow(dict(method=method,**s))
     record=dict(training=status,stages=8,people=len(order),test_table_sha256=sha(ROOT/'test_table.tsv'),
+                test_stages_sha256=sha(ROOT/'test_stages.tsv'),training_audit_sha256=sha(ROOT/'training_audit.csv'),
                 validation_seal=sha(ROOT/'validation_seal.json'),matched_reference='MULTI-LANE B5-C3 seed 1')
     write_identity(ROOT/'verified.json',record)
     print(record,flush=True)

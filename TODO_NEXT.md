@@ -1655,3 +1655,5 @@ GPU 存在等待读图情况。构建无标签 TRAIN 像素缓存，逐人检查
 Online fold6 进入 Task 4 时 GPU0 上旧预取进程占用显存较多，首次启动失败，已保存 Task 3。新增恢复保护，排队和单折恢复共用互斥锁，锁内复查完成标志防止重复。
 
 在线分折第 6 折已于 GPU7 走直接路径完整恢复。新增 d9_fair_verify 逐项复查 112 个阶段的训练历史、监督计数与原图归属，封存后按 MULTI-LANE 归档匹配测试图和标签。
+
+结束时运行 python -m scripts.emotic.d9_fair_verify，检查两组 Validation 与 Test 汇总、四方法逐阶段分数、Person ID 和权重摘要。
