@@ -2318,3 +2318,5 @@ Online fold6 进入 Task 4 时 GPU0 上旧预取进程占用显存较多，首�
 在线分折第 6 折已于 GPU7 走直接路径完整恢复。新增 d9_fair_verify 逐项复查 112 个阶段的训练历史、监督计数与原图归属，封存后按 MULTI-LANE 归档匹配测试图和标签。
 
 验收输出新增 test_stages.tsv，包含每阶段测试人物数、类别数、mAP 和两项 F1。人物 ID 与旧基线按原图和人物编号共同匹配。
+
+论文统一计分先将 logits 转为 FP32 再计算 sigmoid，严格核对 final_method 的 8 个阶段。原始 FP64 验证封存单独留存。

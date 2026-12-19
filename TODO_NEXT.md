@@ -1657,3 +1657,5 @@ Online fold6 进入 Task 4 时 GPU0 上旧预取进程占用显存较多，首�
 在线分折第 6 折已于 GPU7 走直接路径完整恢复。新增 d9_fair_verify 逐项复查 112 个阶段的训练历史、监督计数与原图归属，封存后按 MULTI-LANE 归档匹配测试图和标签。
 
 结束时运行 python -m scripts.emotic.d9_fair_verify，检查两组 Validation 与 Test 汇总、四方法逐阶段分数、Person ID 和权重摘要。
+
+按论文归档的 FP32 计分规则重新生成验证表，核验两版封存的不可变内容一致后再测试。无需重新训练。

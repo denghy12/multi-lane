@@ -31,7 +31,8 @@ def measure(z,y,rows):
         end=max(task_indices(t))+1
         use=ix[y[ix,:end].any(1)]
         labels=y[use,:end]
-        prob=1/(1+np.exp(-z[use,:end]))
+        # Match the shared paper benchmark's FP32 probabilities and tied ranks.
+        prob=1/(1+np.exp(-z[use,:end].astype(np.float32)))
         ap=metrics.mAP(labels,prob)[0]
         binary=prob>.5
         tp=(binary & labels.astype(bool)).sum(0)
@@ -57,6 +58,12 @@ def archived(split):
     result=measure(logits,roster['targets26'],roster['row_ids'])
     if split=='test':
         assert result['last']['people']==5368
+        require_digest(p,'69a40b6efffe0c0c315e80a98750e7f04677f1ebc97af78078ed732cc6c49be2')
+        # final_method/results/verified/b5_c3/main/seed1.json, shared evaluator.
+        np.testing.assert_allclose([s['mAP'] for s in result['stages']],
+                    [56.30773086846732,47.9903449428465,37.70178815864983,40.15889472394556,
+                     39.62624426562382,37.96263000482259,36.682694835787935,33.896681643362335],
+                    atol=1e-8,rtol=0)
         np.testing.assert_allclose(values(result),[33.896681643362335,33.740401172504264,
                                    50.527387120651376,41.29087618043824],atol=1e-7,rtol=0)
     return roster,logits,result
@@ -101,7 +108,7 @@ def predict(mode,split,reference,logits):
 
 
 def lock():
-    result=dict(protocol='B5-C3',seed=1,threshold=.5,step=.003,metrics=sha(BENCH),
+    result=dict(protocol='B5-C3',seed=1,threshold=.5,step=.003,metrics=sha(BENCH),probability='numpy_fp32',
                 code={p.name:sha(p) for p in (Path(__file__),Path(visual.__file__),Path(teacher.__file__))})
     for mode in MODES:
         base=ROOT/mode
@@ -116,6 +123,23 @@ def lock():
     return result
 
 
+def verify_previous_seal(current):
+    old=ROOT/'precision_review/fp64/validation_seal.json'
+    if not old.exists():
+        return
+    require_digest(old,'aa87df2d07d8015f48a1dcb574d6ef3873d8353ab81030e321ced133a46c6431')
+    previous=read(old)
+    # Only scoring precision, the evaluator source and the derived metrics may change.
+    previous['probability']=current['probability']
+    previous['code']['d9_fair_eval.py']=current['code']['d9_fair_eval.py']
+    for mode in MODES:
+        for key in ('val_metrics.json','val_predictions.npz'):
+            require_digest(old.parent/mode/key,previous[mode][key])
+        previous[mode]['val_metrics.json']=current[mode]['val_metrics.json']
+    assert previous==current
+    print('Original seal verified: identical weights, inputs and validation predictions',flush=True)
+
+
 def main(phase):
     if phase=='replay':
         ref,z,r=archived('val')
@@ -127,12 +151,15 @@ def main(phase):
     seal=ROOT/'validation_seal.json'
     if phase=='test' or seal.exists():
         assert read(seal)==lock()
+        verify_previous_seal(read(seal))
     ref,z,old=archived(phase)
     results={'Ours-Offline':old}
     for mode in MODES:
         results['Ours-'+mode.title()]=predict(mode,phase,ref,z)
     if phase=='val':
-        write_identity(seal,lock())
+        current=lock()
+        verify_previous_seal(current)
+        write_identity(seal,current)
     with (ROOT/f'{phase}_table.tsv').open('w') as out:
         w=csv.writer(out,delimiter='\t')
         w.writerow(['Method','Last mAP','Last cF1','Last oF1','Avg mAP'])
