@@ -1627,3 +1627,7 @@ VOC 对照实验，不应在现阶段合并到 `main`。
     本轮停止，不继续扩大MLP、不放宽门槛。结果/192份gate states/日志已同步并通过哈希审计。
 58. 若未来继续研究，另立阶段处理小样本calibration泛化和当前task更新对旧类排序的影响；当前保留
     固定Full0.80/Person0.20。不将未胜出的门控或validation指标描述为正式test新冠军。
+
+## 2026-12-19 B5-C3 Seed 1 分折公平性
+
+分支 codex/d9-fold-fairness 从 95efd23 独立创建。先用 TRAIN 回放原分折，检查 Random 和 Online 的历史一致性、各折正负类及原图归属。对照沿用 Offline 和 MULTI-LANE，新增两组，仅在原图分折上有差异。输出 output/d9_fold_fair/seed1，日志 logs/d9_fold_fair/seed1。检查通过再训练。

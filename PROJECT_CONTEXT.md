@@ -2288,3 +2288,7 @@ EMOTIC。当前工作分支以最初的 `feature/clip-vit-b16` 代码为基线�
   scale0.1/ReLU/independent、main BCE+Adapter ASL9.8/0/0.05、AMP/TF32、无checkpoint。
 - 本分支新增test Face manifest、固定三视图审计融合器及三GPU launcher。完整说明见
   `docs/fixed_three_view_seed012_test.md`。
+
+## 2026-12-19 B5-C3 Seed 1 分折公平性
+
+分支 codex/d9-fold-fairness 从 95efd23 独立创建。先用 TRAIN 回放原分折，检查 Random 和 Online 的历史一致性、各折正负类及原图归属。对照沿用 Offline 和 MULTI-LANE，新增两组，仅在原图分折上有差异。输出 output/d9_fold_fair/seed1，日志 logs/d9_fold_fair/seed1。检查通过再训练。
