@@ -168,6 +168,8 @@ def run(mode, fold, task, smoke=False, adopt=False):
         else:
             assert state['task']==task-1
         del state
+    from scripts.emotic.d9_fair_pixels import fast_source
+    source=fast_source(source)
     train.DataLoader=functools.partial(DataLoader,collate_fn=collate)
     if smoke:
         rows=rows[:128]

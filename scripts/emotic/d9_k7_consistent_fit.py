@@ -91,7 +91,8 @@ def prepare_pair(stage,gate,heads,q,family='hard_equal',step=.001,class_gain=Non
 
 
 def train(task, smoke=False, family='hard_equal', *, step=.001, root=None,
-          teacher_loader=train_teacher, teacher_record=None, fold_gains=None):
+          teacher_loader=train_teacher, teacher_record=None, fold_gains=None,
+          fold_source=None):
     if root is None:
         root = output_root(family)
     teacher_digest = sha256_file(teacher_record or TEXT/'validation_seal.json')
@@ -121,7 +122,7 @@ def train(task, smoke=False, family='hard_equal', *, step=.001, root=None,
             getattr(gate,key).copy_(saved[key])
         return gate
     gate = fresh()
-    manifest = read(K7/'folds.json')
+    manifest = read((fold_source or K7)/'folds.json')
     cohort = manifest['tasks'][str(task)]
     images, people = cohort['all_image_ids'],cohort['all_score_ids']
     oi,pi = {k:i for i,k in enumerate(images)},{k:i for i,k in enumerate(people)}
@@ -132,7 +133,7 @@ def train(task, smoke=False, family='hard_equal', *, step=.001, root=None,
                         torch.empty(m,dtype=torch.long),torch.empty((n,3,512),dtype=torch.float64),
                         torch.empty(n,dtype=torch.float64),torch.empty((m,c),dtype=torch.float64))
     complete = empty()
-    control = empty() if task == 0 else None
+    control = empty() if task == 0 and manifest.get('strategy')!='random' else None
     labels = torch.empty((m,c),dtype=torch.float64)
     patterns = [None]*n
     visited = np.zeros(m,bool)
@@ -141,7 +142,10 @@ def train(task, smoke=False, family='hard_equal', *, step=.001, root=None,
         held = entry['task_holdouts'][str(task)]['holdout_images']
         directory = K7 if task else FOLD_REPO/'output/d9_fold_count/seed1/k7/formal'
         path = directory/f'capture/fold{fold}'/(f'train/task{task}.npz' if task else 'train.npz')
-        if str(path.relative_to(FOLD_REPO)) not in report['identity']['sources']:
+        if fold_source is not None:
+            path = fold_source/f'capture/fold{fold}/train/task{task}.npz'
+            require_digest(path,read(path.with_suffix('.json'))['sha256'])
+        elif str(path.relative_to(FOLD_REPO)) not in report['identity']['sources']:
             raise ValueError('Capture missing from signed original gate inputs')
         with np.load(path) as cap:
             keys,counts = cap['image_ids'],cap['counts']
