@@ -1,5 +1,7 @@
 ## 2026-12-20 七折完整方法关闭 CVC
 
+训练已在 tmux k7nocvc 自行运行。检查 logs/d9_k7_nocvc/seed1/exit.status，核对正式训练各臂的逐轮采样顺序与对应参考折、是否降级预取、是否有重算。完成后同步日志与汇总，报告完整方法减去关闭 CVC 的 Last 和 Avg 差值。只解释此次同配置的单种子差异，勿将 smoke 当正式结果。
+
 检查 logs/d9_k7_nocvc/seed1 下的 pipeline.log、exit.status 和八卡日志。复核八套 240 轮、每套 13950 次更新、原图隔离、教师相等和 Validation 封存。对照 output/d9_k7_nocvc/seed1/correction/formal/b5nocvc/comparison.md 中两种修正条件及原 G 的 Validation 和 Test 指标。
 
 ## 2026-12-15 历史训练设置下七折图文融合
