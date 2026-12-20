@@ -3,7 +3,7 @@ import argparse
 import runpy
 import sys
 
-SCHEDULES = {'b5legacy': (5,3,3,3,3,3,3,3), 'joint26': (26,), 'b10c4': (10, 4, 4, 4, 4), 'b6c5': (6, 5, 5, 5, 5), 'b8c6': (8, 6, 6, 6)}
+SCHEDULES = {'b5nocvc': (5,3,3,3,3,3,3,3), 'b5legacy': (5,3,3,3,3,3,3,3), 'joint26': (26,), 'b10c4': (10, 4, 4, 4, 4), 'b6c5': (6, 5, 5, 5, 5), 'b8c6': (8, 6, 6, 6)}
 WORKERS = {'train': 'd9_stack_protocol_train', 'io': 'd9_stack_protocol_io',
            'fusion': 'd9_stack_protocol_fusion'}
 
@@ -26,7 +26,7 @@ def main():
     actual = tuple(c for t in range(len(runner.TASK_SIZES)) for c in runner.task_indices(t))
     if actual != expected:
         raise ValueError('Native schedule must cover all 26 classes in order')
-    if args.worker_args[:1] == ['partition'] and args.protocol not in ('joint26','b5legacy'):
+    if args.worker_args[:1] == ['partition'] and args.protocol not in ('joint26','b5legacy','b5nocvc'):
         from pathlib import Path
         import yaml
         reference = Path('../emotic_benchmark_runs/seed1_42_20261211/configs')

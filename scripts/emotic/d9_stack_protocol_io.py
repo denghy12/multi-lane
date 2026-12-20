@@ -161,6 +161,9 @@ def capture(args, manifest, task):
         use_legacy_pixels(data, input_paths(), False)
     np.testing.assert_array_equal(images, data.names)
     model = load_evaluation_model(root, task).requires_grad_(False).eval()
+    if args.protocol == 'b5nocvc':
+        from scripts.emotic.d9_k7_nocvc import check_native
+        check_native(model)
     cols = tuple(task_indices(lane) for lane in lanes)
     weight, bias = (v.numpy() for v in fold_heads(model, cols))
     features, logits = capture_pixels(model, data, cols, split != 'train', args.batch_size, args.workers)

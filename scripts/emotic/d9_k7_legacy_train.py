@@ -81,6 +81,9 @@ def partition(args, inputs, source):
         for f, previous in zip(manifest["folds"], old["folds"]):
             assert set(f["holdout_images"]) <= set(previous["holdout_images"])
     write_identity(args.root/"folds.json", manifest)
+    if args.protocol == "b5nocvc":
+        # Reuse only the signed original IDs. Keep the current initialization and transforms.
+        return
     init_file = args.root.parent/"init.pt"
     if init_file.exists():
         return

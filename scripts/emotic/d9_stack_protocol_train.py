@@ -48,6 +48,10 @@ def train(args, source, inputs):
                      else 'branch') for image in sorted({image_key(person) for person in source.sample_ids})}
     root = args.root / 'branches' / args.arm
     config = config_for(args, inputs, selected, manifest)
+    no_cvc = args.protocol == 'b5nocvc'
+    if no_cvc:
+        from scripts.emotic.d9_k7_nocvc import configure, check_native, cached_inputs
+        configure(config)
     legacy = args.protocol == 'b5legacy'
     if legacy:
         from scripts.emotic.d9_k7_legacy_train import Training, use_legacy_pixels
@@ -79,6 +83,10 @@ def train(args, source, inputs):
         raise RuntimeError('BF16 training requires a supported GPU')
     set_seed(1, tf32=True)
     model = training.make_model(config)
+    if no_cvc:
+        check_native(model)
+        if args.prefetch:
+            source, training.DataLoader = cached_inputs(source, populations, args.prefetch, args.workers)
     if tuple(model.task_sizes) != tuple(SCHEDULES[args.protocol]):
         raise RuntimeError('Model task heads differ from the requested class schedule')
     driver = Training(model, source, populations, args) if legacy else None
@@ -155,7 +163,7 @@ def main():
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--prefetch', type=int, choices=(0, 3, 6, 12, 24), default=0)
     args = parser.parse_args()
-    if args.prefetch and args.protocol != 'b5legacy':
+    if args.prefetch and args.protocol not in ('b5legacy', 'b5nocvc'):
         from torch.utils.data import DataLoader
         from scripts.emotic.d9_tenfold_prefetch import PrefetchedLoader
         def loader(*a, **kw):
@@ -180,7 +188,7 @@ def main():
             print('Already completed by another worker', args.protocol, args.arm, flush=True)
             return
         if args.action == 'partition':
-            if args.protocol == 'b5legacy':
+            if args.protocol in ('b5legacy', 'b5nocvc'):
                 from scripts.emotic.d9_k7_legacy_train import partition
                 partition(args, inputs, source)
                 return

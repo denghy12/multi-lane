@@ -39,7 +39,8 @@ def verify_teacher(out, t):
 
 def summarize(run):
     result = {}
-    lines = ['# EMOTIC B5-C3 · seed 1 · 历史训练配置与七折 G 组对照', '',
+    title = '关闭 CVC 与完整方法对照' if NAME == 'b5nocvc' else '历史训练配置与七折 G 组对照'
+    lines = [f'# EMOTIC B5-C3 · seed 1 · {title}', '',
              '固定同一批原图、折划分与图文教师。重新训练三路和视觉门控。', '',
              '| 数据 | 阶段 | 本次未修正 | 本次图文修正 | 原 G | 修正后相对原 G |',
              '| --- | --- | ---: | ---: | ---: | ---: |']
@@ -72,7 +73,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode',choices=('smoke','formal'))
     parser.add_argument('phase',choices=('val','test'))
+    global NAME, BASE
+    parser.add_argument('--no-cvc', action='store_true')
     args = parser.parse_args()
+    if args.no_cvc:
+        NAME = 'b5nocvc'
+        BASE = Path('output/d9_k7_nocvc/seed1')
     vi.SIZES[NAME] = SCHEDULES[NAME]
     vi.SOURCE = BASE
     vi.ROOT = BASE/'correction'/args.mode

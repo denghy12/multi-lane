@@ -1,3 +1,7 @@
+## 2026-12-20 七折完整方法关闭 CVC
+
+检查 logs/d9_k7_nocvc/seed1 下的 pipeline.log、exit.status 和八卡日志。复核八套 240 轮、每套 13950 次更新、原图隔离、教师相等和 Validation 封存。对照 output/d9_k7_nocvc/seed1/correction/formal/b5nocvc/comparison.md 中两种修正条件及原 G 的 Validation 和 Test 指标。
+
 ## 2026-12-15 历史训练设置下七折图文融合
 
 按用户要求将七折训练限制在 GPU 0、1、2。Fold 0 继续在 1，Fold 3 在 Task 3 第 17 轮保存后由 4 转到 0，Fold 5 在 Task 5 第 23 轮保存后由 6 转到 2。保留 output/d9_k7_legacy/seed1/migration012 的两份断点。Fold 5 恢复时，首批索引 22 恰为唯一来自冻结特征缓存尾批的样本（13704，尾批 26 人）。增加按建缓存形状重放的检查，所有新鲜和缓存特征及最终分数保持逐项相等要求，不改变训练、评估及分折。

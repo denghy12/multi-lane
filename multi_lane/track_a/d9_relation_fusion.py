@@ -323,12 +323,13 @@ class D9RelationFusion(nn.Module):
                         raise ValueError('Task10 diagnostics require frozen sample-fusion inference')
                     task10_probe[view] = {}
                     summary_args['task10_probe'] = task10_probe[view]
-                if view == 'full':
+                # In the CVC ablation each native receiver takes only its own crop.
+                if view == 'full' or (independent_branches and branch.r1_kind == 'native'):
                     if multi or sample:
-                        features = branch.encode_lanes(inputs['full'], all_seen, **summary_args)
+                        features = branch.encode_lanes(inputs[view], all_seen, **summary_args)
                         lane_logits[view] = branch.head(features)
                     else:
-                        lane_logits[view] = branch.lane_logits(inputs['full'], all_seen)
+                        lane_logits[view] = branch.lane_logits(inputs[view], all_seen)
                 else:
                     # Receivers use "full" as the historical key for their own pixels.
                     own_inputs = {**inputs, 'full': inputs[view]}
