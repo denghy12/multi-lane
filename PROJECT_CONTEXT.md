@@ -1,3 +1,7 @@
+## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
+
+seed 1 三视图公平性实验。全图复用同流程无 Adapter 的独立分支，只读取其全图列。人体、人脸原生 MULTI-LANE 各自按顺序训练，匹配主方案的样本、裁剪、批次、BCE 及训练轮数。无 Adapter、CVC、PAF 或七折。
+
 ## 2026-12-20 七折完整方法关闭 CVC
 
 服务器独立工作树 multi-lane-main-d9-k7-nocvc 在 codex/d9-k7-nocvc 的 3d3ef31 启动，tmux k7nocvc。12,915 张 TRAIN 原图和七折分配与参考组逐项相同，29,580 条人物任务记录。原 G 存档 Validation 最终 / 平均 44.1062 / 51.7821，Test 33.8967 / 41.2909。关闭 CVC 的正式结果尚未产生。
