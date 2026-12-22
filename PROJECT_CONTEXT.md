@@ -1,5 +1,9 @@
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
 
+评估沿用项目的浮点概率排序规则，平分只用于同图排名。
+
+## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
+
 B5-C3 seed 1，人体和人脸分支在 GPU 1、2 分开训练。每任务先复制上一任务的 selectors 和 prompts 再训练，旧任务参数逐轮检查不变。训练代码 59c56bf。
 
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照

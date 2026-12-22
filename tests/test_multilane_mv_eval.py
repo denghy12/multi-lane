@@ -13,7 +13,9 @@ class TestLateFusion(unittest.TestCase):
             fuse(x,mask,[0,0,1])
 
     def test_selection(self):
-        y=np.asarray([[0],[0],[1],[1]])
+        # The project AP reverses argsort. Put positives first so a constant
+        # tied prediction does not happen to obtain perfect AP in this toy test.
+        y=np.asarray([[1],[1],[0],[0]])
         x=np.stack([y,1-y,1-y],axis=-1)
         w=select(x,np.array([True]*4),y)
         self.assertGreater(w[0],.5)

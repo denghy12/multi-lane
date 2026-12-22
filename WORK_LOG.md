@@ -1,5 +1,9 @@
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
 
+选权单测最初将两个阳性放在最后，常数预测经项目倒序排序也得到满分。调整人造样本顺序以排除该情形，未改变实验选权、监督、模型或评估算法。
+
+## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
+
 训练单测通过，两阶段各两批的 smoke 通过。按 16,001 名训练人物检查输入流程，真实裁剪抽样与随机数状态相等，正式前三阶段已完成。新增 bash scripts/emotic/evaluate_multilane_mv.sh，核对场景和原文对照的归档及人物 ID，先 Validation 后 Test。
 
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
