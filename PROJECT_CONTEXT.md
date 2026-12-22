@@ -1,5 +1,9 @@
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
 
+B5-C3 seed 1，人体和人脸分支在 GPU 1、2 分开训练。每任务先复制上一任务的 selectors 和 prompts 再训练，旧任务参数逐轮检查不变。训练代码 59c56bf。
+
+## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
+
 seed 1 三视图公平性实验。全图复用同流程无 Adapter 的独立分支，只读取其全图列。人体、人脸原生 MULTI-LANE 各自按顺序训练，匹配主方案的样本、裁剪、批次、BCE 及训练轮数。无 Adapter、CVC、PAF 或七折。
 
 ## 2026-12-20 七折完整方法关闭 CVC

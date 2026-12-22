@@ -1,5 +1,9 @@
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
 
+训练单测通过，两阶段各两批的 smoke 通过。按 16,001 名训练人物检查输入流程，真实裁剪抽样与随机数状态相等，正式前三阶段已完成。新增 bash scripts/emotic/evaluate_multilane_mv.sh，核对场景和原文对照的归档及人物 ID，先 Validation 后 Test。
+
+## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
+
 从 7f12b00 创建独立分支 codex/multilane-mv-b5c3。入口 bash scripts/emotic/run_multilane_mv.sh，先做梯度和旧参数测试，再做两阶段 smoke 与八阶段正式训练。产物在 logs 和 output 下的 multilane_mv/seed1。
 
 ## 2026-12-20 七折完整方法关闭 CVC
