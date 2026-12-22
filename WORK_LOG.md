@@ -1,5 +1,9 @@
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
 
+分支 codex/multilane-mv-b5c3，独立服务器工作树 multi-lane-main-multilane-mv-b5c3，59c56bf 训练、90d634a 评估。复用 db41557 同流程无 Adapter 场景列。两支分别完成 240 轮、13,950 步，未跳步，5 项单测及训练和推理 smoke 通过。训练与评估均正常退出。先封存 Val 每任务非负权重（0.05 网格），再读 Test。核验人物、掩码、旧参数、主稿结果和两个划分的逐人融合及排序。已回传 logs/multilane_mv/seed1 与 output/multilane_mv/seed1，验证 16 个正式检查点、28 份结果摘要散列。主本地目录中的报告为 output/multilane_mv/seed1/MULTI-LANE-MV-B5C3.md。未修改论文。
+
+## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
+
 选权单测最初将两个阳性放在最后，常数预测经项目倒序排序也得到满分。调整人造样本顺序以排除该情形，未改变实验选权、监督、模型或评估算法。
 
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
