@@ -1,3 +1,7 @@
+## 2026-12-24 EMOTIC B5-C3 多视图特征等权与场景头核验
+
+从 d661102 创建 exp/mv-scene-head-b5c3。新增脚本和测试，服务器 bash scripts/emotic/evaluate_mv_scene_head.sh，先单测和 Val 两批预检，再用 8 张 GPU 各负责一个阶段，依次 Val 和 Test。结果 ./output/mv_scene_head/seed1，日志 ./logs/mv_scene_head/seed1。
+
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
 
 分支 codex/multilane-mv-b5c3，独立服务器工作树 multi-lane-main-multilane-mv-b5c3，59c56bf 训练、90d634a 评估。复用 db41557 同流程无 Adapter 场景列。两支分别完成 240 轮、13,950 步，未跳步，5 项单测及训练和推理 smoke 通过。训练与评估均正常退出。先封存 Val 每任务非负权重（0.05 网格），再读 Test。核验人物、掩码、旧参数、主稿结果和两个划分的逐人融合及排序。已回传 logs/multilane_mv/seed1 与 output/multilane_mv/seed1，验证 16 个正式检查点、28 份结果摘要散列。主本地目录中的报告为 output/multilane_mv/seed1/MULTI-LANE-MV-B5C3.md。未修改论文。
