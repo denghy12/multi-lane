@@ -1,5 +1,9 @@
 ## 2026-12-24 EMOTIC B5-C3 多视图特征等权与场景头核验
 
+ccf8e82 单测 8/8、Val 128 人 smoke、Val 与 Test 各八阶段正式评估正常退出。新增 python -m scripts.emotic.mv_scene_head_paired，独立枚举正负人物对并复用原报告的配对重采样方法。
+
+## 2026-12-24 EMOTIC B5-C3 多视图特征等权与场景头核验
+
 从 d661102 创建 exp/mv-scene-head-b5c3。新增脚本和测试，服务器 bash scripts/emotic/evaluate_mv_scene_head.sh，先单测和 Val 两批预检，再用 8 张 GPU 各负责一个阶段，依次 Val 和 Test。结果 ./output/mv_scene_head/seed1，日志 ./logs/mv_scene_head/seed1。
 
 ## 2026-12-23 EMOTIC B5-C3 多视图 MULTI-LANE 对照
