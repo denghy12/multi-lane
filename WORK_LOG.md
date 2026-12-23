@@ -1,3 +1,7 @@
+## 2026-12-24 MULTI-LANE-MV / Scene head
+
+exp/mv-scene-head-b5c3 中 ccf8e82 复用 24 个检查点，八卡评估两划分各八阶段。5d69ea1 复核同图排序与配对区间。Test 的完整模型减特征均值，95% 区间依次为 [0.26,1.33]、[0.34,1.43]、[0.09,4.26]，Val 均含零。63 份产物已回传并核验 SHA-256，见 ./output/mv_scene_head/seed1/ 和 ./logs/mv_scene_head/seed1/。
+
 ## 2026-12-24 EMOTIC B5-C3 多视图特征等权与场景头核验
 
 ccf8e82 单测 8/8、Val 128 人 smoke、Val 与 Test 各八阶段正式评估正常退出。新增 python -m scripts.emotic.mv_scene_head_paired，独立枚举正负人物对并复用原报告的配对重采样方法。

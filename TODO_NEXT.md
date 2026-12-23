@@ -1,3 +1,7 @@
+## 2026-12-24 MULTI-LANE-MV / Scene head
+
+实验、逐人复核、结果同步均已完成，无需重训。论文未动。如采用 Feature Mean，需同步方法描述与表中 33.1 / 40.4，保留原概率平均及独立分类头 logit 平均记录。详见 ./output/mv_scene_head/seed1/MULTI-LANE-MV-SceneHead-B5C3.md。
+
 ## 2026-12-24 EMOTIC B5-C3 多视图特征等权与场景头核验
 
 回传逐阶段结果与日志。需区别原概率等权、独立 logits 等权、原生特征均值接场景头。论文先不自动修改。
