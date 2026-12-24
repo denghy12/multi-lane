@@ -66,7 +66,7 @@ def trajectory(m, train, y, lr, stops):
     assert type(m) is UnrestrictedGate and train.reference is None
     inputs = m._input(train)
     images = len(inputs)
-    counts = torch.bincount(train.score_inverse, minlength=images)
+    counts = torch.bincount(train.score_inverse.cpu(), minlength=images).to(inputs.device)
     assert (counts>0).all() and len(y) == len(train.aligned)
     weights = (counts[train.score_inverse].double()*images).reciprocal()
     opt = torch.optim.AdamW(m.network.parameters(), lr=lr, weight_decay=.01, foreach=False)
