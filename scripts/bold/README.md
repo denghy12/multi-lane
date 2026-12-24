@@ -49,3 +49,23 @@ wait "$pipeline"
 `report.py` 读取两组逐人物预测，校验 ID、标签、训练名单、更新次数、检查点与教师文件哈希，独立计算两套验证指标。报告包含 `validation.csv`、`class_ap.csv`、`gpu.csv`、`metrics.json` 和 `checks.json`。GPU 利用率来自定时采样，包含装载和阶段切换。
 
 2026-12-24 首次运行在第 1 阶段第 5 轮后启用图像缓存，又在第 3 阶段全量第 5 轮、分折第 20 轮后启用 CUDA Graph。两次均恢复模型、优化器、调度器和 RNG。因这两次切换，旧调度器的 `visual.status` 和 `resume.status` 记录了中断。最终以九个 `training_complete.json`、`graph.status`、`teacher.status`、`pipeline.status` 以及 `checks.json` 为准。日志中重跑轮次仅计一次。默认路径也支持不启用上述两个加速开关。
+
+## 复用 BoLD 缓存做推理参数校准
+
+在独立实验工作树内让 `output/bold_b5c3` 指向先前输出，并按上文准备 `datasets`，在空的 `output/bold_tune/seed1` 下运行以下命令。已保存的模型和旧指标均只读。
+
+```bash
+set -e
+mkdir -p logs/bold_tune/seed1
+for phase in capture screen confirm; do
+    bash scripts/bold/run_tune.sh "$phase" > "logs/bold_tune/seed1/$phase.log" 2>&1
+done
+```
+
+- capture 在 GPU 0–6 上分别用对应折的检查点补齐训练集中无当期正标签的画面。旧缓存已覆盖的画面直接复用。补齐的人物只供评估。
+- screen 使用 28 个 CPU 进程。只在 Train 内为各折各阶段拟合临时融合层，保留折的分类头固定，其他六折的折外训练特征用于学习 PCA 和融合权重。临时融合层沿用原训练参数和图文修正步长 0.003。各折的视觉训练数据有重叠，这一步用于筛选推理参数，不能作为独立测试成绩。
+- 关闭修正或采用 0.0015、0.003、0.006、0.012 中的一个步长。修正开启时，温度倍率为 0.5、1 或 2。对原教师软目标 q 使用 sigmoid(logit(q) / 倍率)。将学习到的分数与同一修正下的固定权重分数按 100% 或 50% 学习权重占比混合。共 26 种组合，所有阶段共用一套参数。
+- 按各折 Last mAP 和 Avg. mAP 等权后对七折等权平均选参。训练集候选分数保存于 candidates.csv，选择结果记录在 selection.json。有封存记录时禁止重新筛选。
+- confirm 先使用七折筛选预测复算选择结果，再加载原融合权重，仅复核默认参数和选中的参数在官方 Val 上的表现。逐人逐类复现默认概率，报告主表、完整 Val 和按电影配对的敏感性分析。Test 不参与。
+
+查看 `output/bold_tune/seed1/report.md`。若已完成筛选，可单独执行 confirm 复核。批次日志保存在 `logs/bold_tune/seed1/`。
