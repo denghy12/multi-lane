@@ -1,0 +1,66 @@
+{
+  "agcn": {
+    "yaml": "method: agcn\ninput_mode: full\ntrain_batch_size: 8\neval_batch_size: 32\nworkers: 0\nassets:\n  clip_model_path: clip/ViT-B-16.pt\n  class_embedding_path: agcn/emotic_glove_6b_300d.json\noptions:\n  visual_dim: 512\n  embedding_dim: 300\n  graph_hidden_dim: 1024\n  epochs: 1\n  visual_learning_rate: 0.0001\n  graph_learning_rate: 3.0e-05\n  adam_beta1: 0.9\n  adam_beta2: 0.999\n  adam_epsilon: 1.0e-08\n  classification_weight: 0.07\n  distillation_weight: 0.93\n  relationship_weight: 100000.0\n  task0_threshold: 0.0\n  current_threshold: 0.4\n  cross_threshold: 0.3\n  task0_graph_scale: 0.28\n  later_graph_scale: 0.25\n  reverse_bayes_scale: 0.5\n  task0_degree_exponent: -0.8\n  later_degree_exponent: -0.5\n  amp: false\n  tf32: false\n",
+    "sha256": "deba85a32733290d159feeba9c88c5b6350a85f5d0a0574068a752da1d31f012"
+  },
+  "benet_ft": {
+    "yaml": "method: benet_ft\ninput_mode: benet_views\ntrain_batch_size: 24\neval_batch_size: 8\nworkers: 0\nassets:\n  source_root: benet/source\n  pretrained_weights: benet/pose_higher_hrnet_w32_512.pth\noptions:\n  epochs: 25\n  early_stopping_patience: 5\n  learning_rate: 0.001\n  weight_decay: 0.0001\n  heatmap_loss_weight: 1.0\n  size_loss_weight: 0.1\n  gradient_clip_norm: 10.0\n  amp: true\n  tf32: false\n",
+    "sha256": "47961332cb4a715894005fc7d803df9c518e50628b97bc798e0c3ced7f17de1f"
+  },
+  "cocoer_ft": {
+    "yaml": "method: cocoer_ft\ninput_mode: cocoer_multilevel\ntrain_batch_size: 64\neval_batch_size: 16\nworkers: 2\nassets:\n  resnet50_initialization_path: cocoer/resnet50_imagenet1k_v1.pth\n  clip_rn50_path: clip/RN50.pt\n  head_box_cache_path: cocoer/emotic_head_boxes_v0.1.json\noptions:\n  epochs: 20\n  early_stopping_patience: 20\n  learning_rate: 6.0e-05\n  lr_step_epochs: 3\n  lr_gamma: 0.1\n  beta1: 0.9\n  beta2: 0.96\n  weight_decay: 0.01\n  inside_lr: 0.1\n  pseudo_threshold: 0.3\n  grad_distance_weight: 0.1\n  gradient_clip_norm: 10.0\n  encoder_blocks: 3\n  amp: true\n  tf32: false\n  preprocessing_backend: cuda_v0.2\n",
+    "sha256": "e4e881bf4bcfa3bab1dec6fcd6f0a2c24e5ccdf379b255259a985b1d1ed9182b"
+  },
+  "csc": {
+    "yaml": "method: csc\ninput_mode: full\ntrain_batch_size: 64\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  token_dim: 512\n  graph_dim: 1024\n  epochs: 20\n  learning_rate: 4.0e-05\n  weight_decay: 0.0001\n  one_cycle_pct_start: 0.2\n  alpha: 0.5\n  entropy_strength: 0.04\n  amp: true\n  tf32: true\n",
+    "sha256": "630d83dcdaa2980a8cab2d540bf8d76a332aa9dcac0af6ff1aaa43e9ad2439ad"
+  },
+  "derpp": {
+    "yaml": "method: derpp\ninput_mode: full\ntrain_batch_size: 32\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  feature_dim: 512\n  epochs: 10\n  early_stopping_patience: 3\n  backbone_learning_rate: 1.0e-05\n  head_learning_rate: 0.0001\n  weight_decay: 0.0001\n  gradient_clip_norm: 1.0\n  amp: true\n  tf32: true\n  derpp_alpha: 0.5\n  derpp_beta: 0.5\n",
+    "sha256": "1ca7f9937b52b13bda291b794e4ca86115fad78919d297e287782c6409e0cf92"
+  },
+  "emot_net_ccim_ft": {
+    "yaml": "method: emot_net_ccim_ft\ninput_mode: body_context\ntrain_batch_size: 52\neval_batch_size: 16\nworkers: 2\nassets:\n  native_initialization_path: emot_net/emot_net_native_init_v0.1.pth\n  ccim_dictionary_path: ccim/{protocol}.pth\noptions:\n  fusion_dim: 256\n  epochs: 21\n  early_stopping_patience: 21\n  learning_rate: 0.01\n  lr_drop_epoch: 7\n  lr_drop_gamma: 0.1\n  momentum: 0.9\n  weight_decay: 0.0005\n  dropout: 0.5\n  norm_factor: 1.2\n  discrete_loss_weight: 0.16666666666666666\n  gradient_clip_norm: 10.0\n  amp: false\n  tf32: false\n  ccim_hidden_dim: 128\n  ccim_attention_dim: 256\n  ccim_confounder_dim: 2048\n  ccim_dictionary_size: 256\n  ccim_strategy: dp_cause\n  ccim_dictionary_scope: task0_train_current_accessible_frozen\n",
+    "sha256": "0766f9401f48806509dcf16799adc8574898b52e0d2dd2d8dcfaf3e5b24506a8"
+  },
+  "emot_net_ft": {
+    "yaml": "method: emot_net_ft\ninput_mode: body_context\ntrain_batch_size: 52\neval_batch_size: 16\nworkers: 0\nassets:\n  native_initialization_path: emot_net/emot_net_native_init_v0.1.pth\noptions:\n  fusion_dim: 256\n  epochs: 21\n  early_stopping_patience: 21\n  learning_rate: 0.01\n  lr_drop_epoch: 7\n  lr_drop_gamma: 0.1\n  momentum: 0.9\n  weight_decay: 0.0005\n  dropout: 0.5\n  norm_factor: 1.2\n  discrete_loss_weight: 0.16666666666666666\n  gradient_clip_norm: 10.0\n  amp: false\n  tf32: false\n",
+    "sha256": "b9cc834eef1d52eb6d11e20862c1e08ef9204a7bf8dcc006eff6c77c56a1d622"
+  },
+  "emotionclip_ft": {
+    "yaml": "method: emotionclip_ft\ninput_mode: image_bbox_mask\ntrain_batch_size: 64\neval_batch_size: 128\nworkers: 0\nassets:\n  checkpoint_path: emotionclip/emotionclip_official.pt\noptions:\n  feature_dim: 512\n  epochs: 25\n  early_stopping_patience: 5\n  backbone_learning_rate: 1.0e-05\n  head_learning_rate: 0.0001\n  weight_decay: 0.0001\n  adamw_beta1: 0.98\n  adamw_beta2: 0.9\n  adamw_eps: 1.0e-06\n  gradient_clip_norm: 1.0\n  amp: true\n  tf32: true\n",
+    "sha256": "3fe2d955e0e8dbd55e527a362a9bca59472c653e29d943199e5e95ace4fb87f9"
+  },
+  "er": {
+    "yaml": "method: er\ninput_mode: full\ntrain_batch_size: 32\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  feature_dim: 512\n  epochs: 10\n  early_stopping_patience: 3\n  backbone_learning_rate: 1.0e-05\n  head_learning_rate: 0.0001\n  weight_decay: 0.0001\n  gradient_clip_norm: 1.0\n  amp: true\n  tf32: true\n",
+    "sha256": "27449320c48697389eb6b9e239ab60612fac3051393fdffe68043da25c7b7597"
+  },
+  "ewc": {
+    "yaml": "method: ewc\ninput_mode: full\ntrain_batch_size: 32\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  feature_dim: 512\n  epochs: 10\n  early_stopping_patience: 3\n  backbone_learning_rate: 1.0e-05\n  head_learning_rate: 0.0001\n  weight_decay: 0.0001\n  gradient_clip_norm: 1.0\n  amp: true\n  tf32: true\n  ewc_lambda: 1000000.0\n  ewc_decay: 1.0\n",
+    "sha256": "35dc2cde9b04584194b08e50ebd0862d3f1233b9e2d5cf1e108ce9666ffe92fb"
+  },
+  "finetune": {
+    "yaml": "method: finetune\ninput_mode: full\ntrain_batch_size: 32\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  feature_dim: 512\n  epochs: 10\n  early_stopping_patience: 3\n  backbone_learning_rate: 1.0e-05\n  head_learning_rate: 0.0001\n  weight_decay: 0.0001\n  gradient_clip_norm: 1.0\n  amp: true\n  tf32: true\n",
+    "sha256": "98f0f98c604b99c09e15dfb3338a9a71d112f7e41e4a7d3088a1c5a6f0f321ca"
+  },
+  "krt": {
+    "yaml": "method: krt\ninput_mode: full\ntrain_batch_size: 32\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  token_dim: 512\n  embed_dim: 384\n  num_heads: 8\n  mlp_ratio: 4.0\n  max_patch_tokens: 196\n  use_positional_embedding: true\n  epochs: 20\n  early_stopping_patience: 20\n  base_learning_rate: 4.0e-05\n  incremental_learning_rate: 0.0001\n  weight_decay: 0.0001\n  amp: true\n  tf32: true\n  pseudo_label: true\n  pseudo_initial_threshold: 0.8\n  pseudo_threshold_step: 0.005\n  pseudo_threshold_tolerance: 0.1\n  pseudo_threshold_iterations: 100\n  token_distillation_weight: 100.0\n  exemplars_per_class: 20\n  replay_batch_size: 64\n",
+    "sha256": "b422ace1c68ab7dc7966fe4321e554a7f13c1eb92cc5f23c596a21ffd0a70d14"
+  },
+  "l3a": {
+    "yaml": "method: l3a\ninput_mode: full\ntrain_batch_size: 64\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  feature_dim: 512\n  hidden_dim: 4096\n  base_epochs: 1\n  base_learning_rate: 4.0e-05\n  weight_decay: 0.0001\n  one_cycle_pct_start: 0.2\n  analytic_repeats: 1\n  ridge: 1.0\n  pseudo_label: true\n  pseudo_threshold: 0.7\n  weighted_analytic: true\n  amp: true\n  tf32: true\n",
+    "sha256": "8f35c8a7e2277de56cb0dfdbcd0c0582e663060ac18d628143d71c0918faa10d"
+  },
+  "lwf": {
+    "yaml": "method: lwf\ninput_mode: full\ntrain_batch_size: 32\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  feature_dim: 512\n  epochs: 10\n  early_stopping_patience: 3\n  backbone_learning_rate: 1.0e-05\n  head_learning_rate: 0.0001\n  weight_decay: 0.0001\n  gradient_clip_norm: 1.0\n  amp: true\n  tf32: true\n  lwf_temperature: 2.0\n  lwf_weight: 1.0\n",
+    "sha256": "fe4ca069860eefaa70ee39898e15fcbeb8e4d836e62d33e6c3f7a889c1053085"
+  },
+  "multi_lane": {
+    "yaml": "method: multi_lane\ninput_mode: full\ntrain_batch_size: 64\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  epochs: 30\n  source_base_learning_rate: 0.05\n  source_reference_batch_size: 256\n  registered_train_batch_size: 64\n  weight_decay: 0.0\n  num_selectors: 10\n  num_prompts: 10\n  num_prompt_layers: 5\n  normalize: pre-head\n  temperature: 1.0\n  amp: true\n  tf32: true\n",
+    "sha256": "279f0c6e12fb04e60ac005619032dc776deb72804d299fe38fa56ac9a159b0ed"
+  },
+  "prs": {
+    "yaml": "method: prs\ninput_mode: full\ntrain_batch_size: 32\neval_batch_size: 64\nworkers: 2\nassets:\n  clip_model_path: clip/ViT-B-16.pt\noptions:\n  feature_dim: 512\n  epochs: 10\n  early_stopping_patience: 3\n  backbone_learning_rate: 1.0e-05\n  head_learning_rate: 0.0001\n  weight_decay: 0.0001\n  gradient_clip_norm: 1.0\n  amp: true\n  tf32: true\n  prs_allocation_power: -0.03\n",
+    "sha256": "bdd5cc11fca9f5c428ac9ebd13d0dcc7f5db44363d6b38c5b6e459155fab7065"
+  }
+}
