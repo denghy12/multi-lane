@@ -1,5 +1,7 @@
 ## 2026-12-25 EMOTIC 融合训练步长与 Joint-26
 
+在 codex/d9-vi-match 的 1105d21 上用 CPU 从七折特征重训 29 个融合门控，11 项测试、五组预检和旧预测回放通过。Joint-26 用 455 组 Validation 选参，原版、只改推理、同时改训练与推理的 Test mAP 为 39.9374、40.5270、40.6629。四种增量训练改 0.0045 后等权 Test 均值 35.1268 → 35.1218。服务器正常退出，日志、模型、验证指标和 Test 预测已同步至独立实验工作树，见 docs/d9_vi_match_results.md。
+
 分支 codex/d9-vi-match 基于 bede26f。EMOTIC seed 1，原七折、三路和图文模型不动。四种增量划分推理均为 0.0045，对比门控训练修正步长 0.003 与 0.0045。Joint-26 用 0、0.0015、0.003、0.0045、0.006、0.009、0.012 七个训练值，各配 65 个推理值。按末阶段 Validation mAP 分别锁定原训练最佳推理及整体最佳，再与原值复核 Test。入口 bash scripts/emotic/run_d9_vi_match.sh，结果和日志在 output 与 logs 的 d9_vi_match/seed1。保留现有模型和默认参数。
 
 ## 2026-12-24 EMOTIC 推理修正步长
