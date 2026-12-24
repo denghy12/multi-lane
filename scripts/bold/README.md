@@ -89,3 +89,12 @@ done
 3. final 重算两轮排名并检查封存哈希，用全部七折的训练特征重拟合八个阶段门控，写入 fit/task*.pt。仅在锁定后复核官方 Validation 的四组预定输出。以两个 selection 文件为准，不能按 Val 重选。查看 report.md、validation.csv、class_ap.csv 和 results.json。Test 未参与。
 
 选参只使用 Train。各折视觉模型的训练集相互重叠，折内指标只用于比较配置。Val 之前也用于实验，结果需标注 seed 1 和验证集口径。日志中的 GPU 预检若在确定性模式下触发 bincount 限制，已在 d913920 将每张图的人物计数移至 CPU。
+
+门控搜索使用 0fc13f1 的稳定实现，在 Softmax 前屏蔽不可靠的 Face。保留早期失败记录，最终排名仅从 gate_masked 读取。若需要核对最终输出，完成 final 后运行以下命令。核对会从保存的门控网络直接生成逐人逐通道权重，对缺失人脸单独计算两路 Softmax，再用 Full 头独立重建全部分类概率。
+
+```bash
+CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  /opt/conda/envs/ddp/bin/python -m scripts.bold.learned_audit > logs/bold_learned/seed1/audit.log 2>&1
+```
+
+复核结果在 learned_audit.json。已确认原版和纯学习版均不混入固定分数。执行版本和数值结果见项目根目录 WORK_LOG.md。
