@@ -69,3 +69,23 @@ done
 - confirm 先使用七折筛选预测复算选择结果，再加载原融合权重，仅复核默认参数和选中的参数在官方 Val 上的表现。逐人逐类复现默认概率，报告主表、完整 Val 和按电影配对的敏感性分析。Test 不参与。
 
 查看 `output/bold_tune/seed1/report.md`。若已完成筛选，可单独执行 confirm 复核。批次日志保存在 `logs/bold_tune/seed1/`。
+
+## 纯学习融合搜索（BoLD 主方法）
+
+主方法的门控为 UnrestrictedGate 的 full_one 形式。Full 提供归一化前的基准分 1，Person 与 Face 分数由网络输出，Softmax 后三路权重都随输入和通道变化。人脸不可靠时屏蔽 Face 再归一化。新入口只允许 alpha=1，进入损失和预测前清空参考分数。旧的 run_tune.sh 同时包含额外的固定配比对照，不能直接用于这一轮选参。
+
+在独立工作树提供原始数据和两个只读目录 `output/bold_b5c3`、`output/bold_tune`。后者需包含 extra 和 screen 的训练电影折归档。screen 只用于检查原版与上轮纯学习候选的预测是否一致。本次搜索在 `output/bold_learned/seed1` 中保存独立结果。
+
+```bash
+set -e
+mkdir -p logs/bold_learned/seed1
+for phase in text gate final; do
+  bash scripts/bold/run_learned.sh "$phase" >> "logs/bold_learned/seed1/$phase.log" 2>&1
+done
+```
+
+1. text 在 CPU 上进行单测和小规模重放。在 8 个阶段、7 个按电影划分的训练折内比较 9 个推理步长与 7 个温度倍率。每折使用其他六折的折外特征训练临时门控，校验默认配置和纯学习候选的预测。以 Last 和 Avg. mAP 等权值的七折均值选全局参数，写入 text_selection.json。
+2. gate 在八张 GPU 上比较 3 种 PCA 维度、3 种隐藏层宽度、3 个学习率和 4 个停止步数。每条轨迹保存 25、50、100、150 步的读出。训练输入始终使用原修正步长 0.003 和原温度，推理参数使用第一轮封存值。逐任务逐折核查原门控结构的 CPU 和 GPU 预测，按同一指标选出 gate_selection.json。
+3. final 重算两轮排名并检查封存哈希，用全部七折的训练特征重拟合八个阶段门控，写入 fit/task*.pt。仅在锁定后复核官方 Validation 的四组预定输出。以两个 selection 文件为准，不能按 Val 重选。查看 report.md、validation.csv、class_ap.csv 和 results.json。Test 未参与。
+
+选参只使用 Train。各折视觉模型的训练集相互重叠，折内指标只用于比较配置。Val 之前也用于实验，结果需标注 seed 1 和验证集口径。日志中的 GPU 预检若在确定性模式下触发 bincount 限制，已在 d913920 将每张图的人物计数移至 CPU。
