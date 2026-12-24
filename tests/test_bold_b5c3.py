@@ -24,6 +24,21 @@ class TestBoLDProtocol(unittest.TestCase):
                     self.assertTrue(any(col in train.targets[i] for i in use))
             self.assertEqual(sorted(held), full)
 
+    def test_no_repeated_person_in_fold_batches(self):
+        from scripts.emotic.d9_equal_update_sampler import EqualUpdateSampler
+        data = Data("train")
+        for smoke in (True, False):
+            for t in range(2 if smoke else 8):
+                for fold in range(7):
+                    rows, total = data.people(t, fold, smoke)
+                    for epoch in range(1, 2 if smoke else 31):
+                        seed = 1 + t*10000
+                        gen = torch.Generator().manual_seed(seed+epoch)
+                        torch.empty((), dtype=torch.int64).random_(generator=gen)
+                        sampler = EqualUpdateSampler(len(rows), total, 64, gen, seed, epoch)
+                        self.assertEqual(len(list(sampler)), total)
+                        self.assertEqual(sampler.audit["duplicate_within_batches"], 0, (t, fold, epoch))
+
     def test_packed_pixels(self):
         a, b = Data('train'), Data('train', packed=True)
         mean = torch.tensor(r.CLIP_IMAGE_MEAN)[:, None, None]

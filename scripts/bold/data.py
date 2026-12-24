@@ -23,7 +23,7 @@ VAL = (540, 798, 918, 1055, 1087, 1106, 1115, 1122)
 def directory(mode):
     if mode not in ("smoke", "formal"):
         raise ValueError(mode)
-    return BASE / mode
+    return BASE / ("smoke224" if mode == "smoke" else mode)
 
 
 def recipe():
@@ -104,7 +104,7 @@ class Data(JointEMOTIC):
             raise ValueError(f"unexpected TRAIN roster task {t} ({len(ids)})")
         if smoke:
             # Preserve whole-movie assignment. Use the same people for both methods.
-            ids = sorted(i for f in range(7) for i in [k for k in ids if self.folds[k] == f][:16])
+            ids = sorted(i for f in range(7) for i in [k for k in ids if self.folds[k] == f][:32])
         use = [i for i in ids if self.folds[i] != fold]
         if fold is not None and (len(use) == len(ids) or
                 set(self.movies[i] for i in use) & {self.movies[i] for i in ids if self.folds[i] == fold}):
