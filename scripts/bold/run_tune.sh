@@ -25,11 +25,13 @@ if [[ $phase == capture || $phase == all ]]; then
     for pid in "${pids[@]}"; do wait "$pid" || status=1; done
     if ((status)); then exit 1; fi
 fi
-if [[ $phase == tune || $phase == all ]]; then
+if [[ $phase == screen || $phase == tune || $phase == all ]]; then
     export CUDA_VISIBLE_DEVICES=""
     "$py" -m unittest discover -s tests -p test_bold_tune.py -v 2>&1 | tee "$d/unit_tune.log"
     "$py" -u -m scripts.bold.tune smoke
     "$py" -u -m scripts.bold.tune search
-    "$py" -u -m scripts.bold.tune confirm
+fi
+if [[ $phase == confirm || $phase == tune || $phase == all ]]; then
+    CUDA_VISIBLE_DEVICES="" "$py" -u -m scripts.bold.tune confirm
 fi
 date
