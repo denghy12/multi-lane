@@ -96,11 +96,16 @@ def pose_box(track, frame, width, height):
     x1, y1 = lo - [margin_x, max(5, .08 * h, .42 * head)]
     x2, y2 = hi + [margin_x, max(5, .09 * h, .36 * head)]
     if keep[1]:
-        y1 = min(y1, coords[1, 1] - 1.85 * head)
+        neck_y = coords[1, 1]
+        y1 = min(y1, neck_y - 2.0 * head)
+        # In close-ups OpenPose often stops at the shoulders. Include the
+        # visible torso below the neck, bounded by the frame and body scale.
+        if not keep[8:14].any() and (keep[2] or keep[5]):
+            y2 = max(y2, neck_y + 2.0 * head)
     for j in (0, 14, 15, 16, 17):
         if keep[j]:
             x, y = coords[j]
-            y1, y2 = min(y1, y - .83 * head), max(y2, y + .65 * head)
+            y1, y2 = min(y1, y - 1.0 * head), max(y2, y + .65 * head)
             x1, x2 = min(x1, x - .65 * head), max(x2, x + .65 * head)
     return expand_box([x1, y1, x2, y2], width, height, 0)
 

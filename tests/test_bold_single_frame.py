@@ -35,6 +35,13 @@ class TestBoLD(unittest.TestCase):
         self.assertEqual(frames, {5: [0, 1]})
         self.assertEqual(reasons, {1: "outside_window", 0: "weak_pose"})
 
+    def test_close_up(self):
+        points = pose(50)
+        points[8:14] = 0
+        record = match({0: {0: points}}, 0, [], 120, 128)[0]
+        self.assertEqual(record["body_bbox"][-1], 128)
+        self.assertIsNone(record["face_crop_bbox"])
+
     def test_one_to_one(self):
         tracks = {0: {1: pose(50)}, 1: {1: pose(100)}}
         pairs = match(tracks, 1, [face(100), face(50)], 150, 140)
