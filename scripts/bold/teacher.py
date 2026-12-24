@@ -1,5 +1,6 @@
 """BoLD CLIP views, nested movie-held-out G teachers and untouched Val predictions."""
 import argparse
+from multiprocessing import get_context
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 
@@ -181,7 +182,7 @@ if __name__ == "__main__":
     else:
         for mode in ("smoke", "formal"):
             tasks = range(2 if mode == "smoke" else 8)
-            with ProcessPoolExecutor(max_workers=8 if mode == "smoke" else 12) as pool:
+            with ProcessPoolExecutor(max_workers=8 if mode == "smoke" else 12, mp_context=get_context("spawn")) as pool:
                 jobs = [(mode, t, f) for t in tasks for f in range(-1, 7)]
                 list(pool.map(fit, jobs))
             for t in tasks:
