@@ -64,8 +64,8 @@ class CapturedIndex(torch.overrides.TorchFunctionMode):
             x, key = args
             if isinstance(key, list) and key == self.lane:
                 args = x, self.idx
-            if isinstance(key, tuple) and len(key) == 2 and isinstance(key[1], list) and key[1] == self.lane:
-                args = x, (key[0], self.idx)
+            if isinstance(key, tuple):
+                args = x, tuple(self.idx if isinstance(k, list) and k == self.lane else k for k in key)
         return func(*args, **(kwargs or {}))
 
 
