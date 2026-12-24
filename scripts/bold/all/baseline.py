@@ -1,6 +1,7 @@
 """Run archived benchmark methods with a BoLD person-level dataset view."""
 import dataclasses
 import fcntl
+import hashlib
 import random
 import sys
 import time
@@ -57,7 +58,14 @@ def make(R,protocol,m,p,out,mode):
             raw.update(protocol_id=protocol.protocol_id,contract_id=raw['contract_id'].replace('emotic_','bold_'))
             write(out/'contract.yaml',raw)
             kwargs.update(memory_contract_path=out/'contract.yaml')
-    method=getattr(R,NAMES[m]+'Method')(protocol,**kwargs)
+    threads=torch.get_num_threads()
+    try:
+        if m=='multi_lane':
+            torch.set_num_threads(72)  # match the archived BoLD initialization exactly
+        method=getattr(R,NAMES[m]+'Method')(protocol,**kwargs)
+    finally:
+        if m=='multi_lane':
+            torch.set_num_threads(threads)
     if m=='cocoer_ft':
         from src.helper_functions.emotic_loader import CocoERGPUTransforms
         heads=read(kwargs['head_box_cache_path'])['heads']
@@ -142,6 +150,10 @@ def run(m,p,mode):
         start=time.monotonic()
         print(time.ctime(),m,p,mode,t,'begin',flush=True)
         method.begin_task(runner.task_context(t))
+        if m=='multi_lane' and t==0:
+            params=[x for x in method.model.parameters() if x.requires_grad]
+            digest=hashlib.sha256(b''.join(x.detach().cpu().numpy().tobytes() for x in params)).hexdigest()
+            write(out/'initial.json',dict(sha256=digest,initialization_threads=72))
         if probe:
             from .packing import barrier
             barrier(mode,m,t)
