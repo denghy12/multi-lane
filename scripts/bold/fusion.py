@@ -63,7 +63,9 @@ def corrected(stage, model, heads, teacher, fold, step=.003):
                    score_reliable=stage.reliable, score_inverse=stage.inverse)
 
 
-def fit(mode, t):
+def fit(mode, t, *, train_step=.003, target_root=None):
+    if train_step != .003 and (target_root is None or target_root.resolve() == directory(mode).resolve()):
+        raise ValueError("Use an independent output directory for a new gate")
     root = directory(mode)
     full, heads = load(mode, t, "full", "train")
     model = gates.build(*(torch.from_numpy(h) for h in heads), 1.)
@@ -78,7 +80,7 @@ def fit(mode, t):
         teacher = dict(f)
     for fold in range(7):
         stage, native = load(mode, t, f"fold{fold}", "train")
-        part = corrected(stage, model, native, teacher, fold)
+        part = corrected(stage, model, native, teacher, fold, train_step)
         images = np.flatnonzero(np.isin(full.image_ids, stage.image_ids))
         own, people, rows = capture_rows(full, stage, images)
         ready.image_means[images] = part.image_means[own]
@@ -89,10 +91,10 @@ def fit(mode, t):
     if not (np.all(seen == 1) and np.all(held == 1)):
         raise ValueError("Incomplete or repeated TRAIN holdouts")
     hist = gates.train_prepared(ready, model, full.targets, 5 if mode == "smoke" else 100)
-    dest = root / "fit" / f"task{t}.pt"
+    dest = (target_root or root) / "fit" / f"task{t}.pt"
     save_atomic(dest, model.state_dict())
     write(dest.with_suffix(".json"), dict(task=t, history=hist, sha256=sha256_file(dest),
-          supervised=len(held), images=len(seen), seed=1, correction_step=.003, folds=7))
+          supervised=len(held), images=len(seen), seed=1, correction_step=train_step, folds=7))
     print("fit", t, len(held), "loss", hist["final_bce"], flush=True)
 
 

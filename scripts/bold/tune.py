@@ -104,7 +104,7 @@ def build(heads):
     return gates.build(*(torch.from_numpy(h) for h in heads), 1.)
 
 
-def gate_proxy(t, f, bank, smoke):
+def gate_proxy(t, f, bank, smoke, *, train_step=.003):
     # Each fold's head is frozen and excluded its movies during visual training.
     held, heads = load("formal", t, f"fold{f}", "train")
     model = build(heads)
@@ -117,7 +117,7 @@ def gate_proxy(t, f, bank, smoke):
         stage, native = load("formal", t, f"fold{other}", "train")
         assert not keep_ids.intersection(stage.sample_ids)
         keep_ids.update(stage.sample_ids)
-        parts.append(corrected(stage, model, native, bank, other))
+        parts.append(corrected(stage, model, native, bank, other, train_step))
         targets.append(stage.targets)
         raw.append(model.prepare(stage))
     assert keep_ids == {data.sample_ids[i] for i in data.people(t, f)[0]}
