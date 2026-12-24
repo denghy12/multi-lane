@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD B5-C3 纯学习融合调参
+
+新增 scripts/bold/learned.py、run_learned.sh 和 tests/test_bold_learned.py。复用原始三路视觉特征、图文教师与上一轮七折完整 Train 覆盖，在训练电影内筛选推理步长和温度，随后筛选门控参数。
+
 ## 2026-12-24 BoLD 单帧 B5-C3 快速调参
 
 新分支 exp/bold-b5c3-tune。命令 bash scripts/bold/run_tune.sh 依次运行 capture、screen、confirm 三阶段。8cd15bf 复用上轮 26,168 条人物阶段特征并补足 47,608 条，仅供训练集筛选。补推理按电影七折分配七张卡，batch 32，用时约 72 秒。9e4367d 在 Train 内做 56 次临时融合训练，PCA 32，AdamW 0.003，权重衰减 0.01，全批次 100 步，同图等权。分别用其他六折的折外特征拟合临时门控，在保留折筛选 26 组推理参数，耗时约 126 秒。各折的视觉模型训练集有重合，内部评分只作筛选依据。4 项单测和两次小规模复核通过。

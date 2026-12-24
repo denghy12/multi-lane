@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD B5-C3 纯学习融合调参
+
+锁定两轮 Train 选择再评估官方 Val。验证旧版纯学习输出、完整 1153 人和已见类别正例口径。Test 无标签，不提交。
+
 ## 2026-12-24 BoLD 单帧 B5-C3 快速调参
 
 BoLD 单帧 B5-C3 首轮校准已完成。保留原版与调参行，见 ./output/bold_tune/seed1/{report.md,candidates.csv,validation.csv,class_ap.csv,selection.json}。仅 seed 1，15 部验证电影。mAP 的配对区间跨零，不宜称为统计显著提升。优先复核其他种子或增量划分，固定这组参数可直接检验迁移性。
