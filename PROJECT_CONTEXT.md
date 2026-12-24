@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD 单帧 B5-C3 快速调参
+
+exp/bold-b5c3-tune 从 98303e8 建立。复用官方 Train 的七折视觉模型、图文教师和三路特征。仅在 Train 内选全局参数，保留原验证人群和完整 Validation 补充表。
+
 ## 2026-12-24 BoLD B5-C3 双方法实验
 
 本次在 exp/bold-b5c3（基于 acda921）完成 BoLD single_v2 的 B5-C3，训练与读出代码 9647eff，复核脚本 772a5fa。服务器独立工作树 multi-lane-main-bold-b5c3。官方 Train 9,222 人，Validation 1,153 人，seed 1，零回放，8 阶段。两组对齐 EMOTIC 参考行，MULTI-LANE 使用历史 Track A 单路，Ours 使用 D9 图文修正 G 与七折按电影划分的三路融合。只复用配置，两个模型均由冻结 CLIP ViT-B/16 开始。

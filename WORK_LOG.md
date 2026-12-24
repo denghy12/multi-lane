@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD 单帧 B5-C3 快速调参
+
+新增 tune_capture.py、run_tune.sh、test_bold_tune.py。在原电影折内补充当期无正例的缺失图像，固定视觉模型批量 32 推理。历史训练与预测保留在原实验目录，调参产物写入 output/bold_tune/seed1 与 logs/bold_tune/seed1。
+
 ## 2026-12-24 BoLD B5-C3 双方法实验
 
 按用户给出的 EMOTIC Test 首组数值反查 seed 1。MULTI-LANE 对应 31.3984 / 31.7719 / 49.1825 / 38.2410，Ours 对应 G 版本 33.8967 / 33.7404 / 50.5274 / 41.2909。新增 scripts/bold/ 下的数据接口、训练、像素缓存、CUDA Graph、教师、特征提取、折外融合、调度与报告脚本，新增 tests/test_bold_b5c3.py。三项单测和两阶段 smoke 均通过。小样本初测遇到同批重复，改为按电影折各取 32 人。教师进程改用 spawn 并完成全部训练。正式训练 batch 64、Adam 0.0125、余弦退火、每阶段 30 轮，三路 Adapter 学习率 0.0004。

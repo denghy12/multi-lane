@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD 单帧 B5-C3 快速调参
+
+核验七折八阶段的完整 Train 覆盖。筛查图文修正步长、软目标温度、融合强度，锁定后再看 Val。Test 不提交。
+
 ## 2026-12-24 BoLD B5-C3 双方法实验
 
 BoLD 单帧 B5-C3 已跑完，之前的等待确认、启动训练或等待评分事项均已完成。查看 ./output/bold_b5c3/seed1/formal/{report.md,validation.csv,class_ap.csv,checks.json}。主表中 Ours 的阶段 mAP 有 8/8 个阶段更高，最后 26 类中 19 类 AP 提高。结合每类正例数量看增减，特别留意正例极少的类。
