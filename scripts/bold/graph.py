@@ -53,6 +53,22 @@ class Steps:
         return totals.tolist(), [[0.]*3]*2, n, valid, reliable, 0.
 
 
+class CapturedIndex(torch.overrides.TorchFunctionMode):
+    """Avoid host-to-device lane indexing during forward graph capture."""
+    def __init__(self, task):
+        self.lane = [task]
+        self.idx = torch.tensor(self.lane, device="cuda")
+
+    def __torch_function__(self, func, types, args=(), kwargs=None):
+        if func is torch.Tensor.__getitem__:
+            x, key = args
+            if isinstance(key, list) and key == self.lane:
+                args = x, self.idx
+            if isinstance(key, tuple) and len(key) == 2 and isinstance(key[1], list) and key[1] == self.lane:
+                args = x, (key[0], self.idx)
+        return func(*args, **(kwargs or {}))
+
+
 class Record:
     def __init__(self, model, images, primary, adapters):
         self.inputs = {k: v.cuda().clone() for k,v in images.items()}
@@ -63,8 +79,10 @@ class Record:
         stream = torch.cuda.Stream()
         stream.wait_stream(torch.cuda.current_stream())
 
+        index = self.index = CapturedIndex(model.current_task_id)
+
         def build():
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            with index, torch.autocast("cuda", dtype=torch.bfloat16):
                 out = model(self.inputs, sample_branch_only=True, independent_branches=True)
                 return tuple(out["all_columns"][v] for v in d9.VIEWS)
 
