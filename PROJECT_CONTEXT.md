@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD B5-C3 双方法实验
+
+exp/bold-b5c3 基于 acda921。BoLD single_v2，官方 Train 与 Val，seed 1，按电影分七折。MULTI-LANE 对齐历史单路 31.3984 / 38.2410，Ours 对齐七折图文修正 33.8967 / 41.2909。这里只列配置来源，尚无 BoLD 分数。
+
 ## 2026-12-24 BoLD 单帧预处理与多人框复核
 
 分支 exp/bold-single-frame 基于 6453638，预处理版本 25272d5。服务器独立工作树 multi-lane-main-bold-single-frame 通过 datasets 链接共享数据。正式单帧清单在 ./datasets/BoLD/processed/single_v2/annotations/{train,val,test}.jsonl，image_path 相对 single_v2。原官方电影划分 105 / 15 / 30 部，七折只针对训练电影，seed 1。同一片段优先同帧，未覆盖的人物另选帧。person_key 对应标注行，image_id 对应同一张图。每个标注人物保留一次。

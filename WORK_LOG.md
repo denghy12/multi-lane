@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD B5-C3 双方法实验
+
+新增 scripts/bold/data.py、train.py、run_b5c3.sh 与 tests/test_bold_b5c3.py。八卡分别训练全量及七折，GPU0 共享历史单路。Adam 0.0125，30 轮，batch 64。先验证名单、像素与两任务短流程，再跑全量。
+
 ## 2026-12-24 BoLD 单帧预处理与多人框复核
 
 在 exp/bold-single-frame 实现 scripts/bold/{geometry,prepare,audit,preview}.py 和 tests/test_bold_single_frame.py。Git 同步服务器独立工作树，环境 cocoer-preprocess。对三个划分分别试抽 24 段，检查 157 个人物、近景截断和遮挡。对仅头部关键点的记录，按眼距与鼻耳距离补头肩范围。6 项单测通过，另核查 449 条稀疏关键点记录。

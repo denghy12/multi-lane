@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD B5-C3 双方法实验
+
+检查 logs/bold_b5c3/seed1 训练状态和八卡采样，接入冻结 CLIP 图文教师、折外融合和验证指标。Test 无真值，不提交。
+
 ## 2026-12-24 BoLD 单帧预处理与多人框复核
 
 等待用户复核 ./output/bold_single_frame/v2/review/index.html 的 24 张多人样例及 ./output/bold_single_frame/v2/exceptions.jpg。以 single_v2 为当前候选，确认之后再接入 BoLD B5-C3，复用官方划分与训练电影七折。注意使用 face_reliable 控制人脸，避免仅看 valid_face。检查全零标签策略和同帧多目标分组。侧脸、遮挡、框交叠及仅头部关键点的记录需留意。Test 只可导出预测，不得当作有本地真值。暂未启动 B5-C3。
