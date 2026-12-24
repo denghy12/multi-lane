@@ -1,6 +1,7 @@
 """Train the historical Full-only baseline and one complete or OOF three-view path."""
 import argparse
 import fcntl
+import os
 import hashlib
 from pathlib import Path
 import time
@@ -97,7 +98,12 @@ def run(mode, arm, root):
     smoke = mode == "smoke"
     tasks = range(2 if smoke else 8)
     fold = int(arm[4:]) if arm.startswith("fold") else None
-    source = Data("train", legacy=legacy, packed=not legacy)
+    if not legacy and os.environ.get("BOLD_CACHE") == "1":
+        from scripts.bold.cache import CachedTrain
+        source = CachedTrain()
+        print("Using verified deterministic image cache", flush=True)
+    else:
+        source = Data("train", legacy=legacy, packed=not legacy)
     val = Data("val", legacy=True) if legacy else None
     budgets, rosters = {}, []
     for t in tasks:
