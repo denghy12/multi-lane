@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD 68/69 与尾项恢复
+
+截至 23:30，BoLD 官方 Validation 已计分 68 组、每种评估口径 371 阶段。B8-C6 的 Ours 缺 fold3 和后续融合。其余三套协议 Ours 的 Last mAP / Avg. mAP 依次为 B5-C3 20.41 / 27.88、B10-C4 22.15 / 25.24、B6-C5 22.62 / 28.31。单次 Joint-26 的 Last mAP 22.47。主表为 cumulative，最终 1,122 人。
+
 ## 2026-12-24 BoLD 并行提取阶段特征
 
 继续使用 `exp/bold-all-seed1` 和原始 69 组清单。GPU 2 在 B6-C5 fold5 进入第四阶段后补入 B10-C4 fold5。GPU 6 和 7 在 CocoER、BENet 运行时可通过 `scripts/bold/all/early.py` 提前处理 Ours 已完成的阶段。GPU 6 负责 full，7 负责折外路径。辅助进程的 PyTorch 显存分配上限为 2,700 MiB。沿用原始提取器、精度与批量，主流程根据检查点和特征文件的 SHA-256 验证并跳过已完成的提取。训练配置与评测范围未更改。

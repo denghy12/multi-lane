@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD 等待空卡
+
+先检查 logs/bold_all/seed1/tail.json 和 tail.log，再看 status.json。恢复会话自动接续 b8c6/ours/fold3 和融合，完成后核对 69 组、每种评估口径 375 阶段，并从服务器同步 results.csv 与 BoLD_cumulative_final.png、BoLD_all_val_final.png。避免重复启动。
+
 ## 2026-12-24 BoLD 并发检查
 
 保留现有调度器和在跑任务。补充会话 `bold_all_early6` 与 `bold_all_early7` 的日志位于 `logs/bold_all/seed1/early6.log`、`early7.log`。这两个会话只处理已保存的阶段，没有可提前处理的特征一段时间后或原卡切换主任务后自行退出。剩余阶段由原训练进程完成。检查进度时综合查看 `status.json`、`gpu.csv` 和每轮耗时，辅助提取不另计入 95 个训练任务。
