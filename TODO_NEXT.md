@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD 并发检查
+
+保留现有调度器和在跑任务。补充会话 `bold_all_early6` 与 `bold_all_early7` 的日志位于 `logs/bold_all/seed1/early6.log`、`early7.log`。这两个会话只处理已保存的阶段，没有可提前处理的特征一段时间后或原卡切换主任务后自行退出。剩余阶段由原训练进程完成。检查进度时综合查看 `status.json`、`gpu.csv` 和每轮耗时，辅助提取不另计入 95 个训练任务。
+
 ## 2026-12-24 BoLD 正式队列已在运行
 
 不重复启动。服务器 `multi-lane-main-bold-all-seed1` 的 tmux 会话 `bold_all_queue` 每 15 秒查看任务并分配空位。进度与异常见 `logs/bold_all/seed1/status.json`、`queue.log`、`gpu.csv` 和各任务独立日志。失败最多自动重试两次，基线从最近完整阶段恢复，三视图路径每五轮及阶段末存档。若队列控制进程停止，在相同工作树恢复队列即可沿用现有状态，勿重复手动启动单项任务。

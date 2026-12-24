@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD 并行提取阶段特征
+
+继续使用 `exp/bold-all-seed1` 和原始 69 组清单。GPU 2 在 B6-C5 fold5 进入第四阶段后补入 B10-C4 fold5。GPU 6 和 7 在 CocoER、BENet 运行时可通过 `scripts/bold/all/early.py` 提前处理 Ours 已完成的阶段。GPU 6 负责 full，7 负责折外路径。辅助进程的 PyTorch 显存分配上限为 2,700 MiB。沿用原始提取器、精度与批量，主流程根据检查点和特征文件的 SHA-256 验证并跳过已完成的提取。训练配置与评测范围未更改。
+
 ## 2026-12-24 BoLD seed 1 全部训练已启动
 
 实验分支 `exp/bold-all-seed1` 从 `e1fab77` 创建。服务器独立工作树 `multi-lane-main-bold-all-seed1`。BoLD single_v2 仅访问 Train 9,222 人与 Validation 1,153 人。主表按已见类至少一个正标签筛选，最终 1,122 人，另报全验证集。未提交 Test。16 基线各四协议，Ours 四协议及 Joint-26 一组，共 69 组。B5-C3 复用 MULTI-LANE 和 Ours correction，剩余 67 组拆成 63 个基线任务、32 条三视图路径。图文教师和门控另起 CPU 任务。
