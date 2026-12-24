@@ -1,3 +1,7 @@
+## 2026-12-24 Joint 步长记录
+
+保留原始统一步长与 Joint 专用七折步长的结果。引用 24.01 时注明仅 Joint 推理修正改为 0.003，属于观察原始 Validation 后安排的补充对照。主表和全验证集详见 output/bold_joint_step/seed1/validation.csv，选择依据见 train_cv.csv 和 selection.json。阈值 0.5 时 Joint-C 在 1,122 人中有 1,005 人没有任何正类预测，解释 F1 时计入这一差异。未进行阈值调参。
+
 ## 2026-12-24 BoLD 等待空卡
 
 先检查 logs/bold_all/seed1/tail.json 和 tail.log，再看 status.json。恢复会话自动接续 b8c6/ours/fold3 和融合，完成后核对 69 组、每种评估口径 375 阶段，并从服务器同步 results.csv 与 BoLD_cumulative_final.png、BoLD_all_val_final.png。避免重复启动。

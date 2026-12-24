@@ -1,3 +1,7 @@
+## 2026-12-24 BoLD Joint-26 步长复核完成
+
+23:43 至 23:45 执行 bash scripts/bold/run_joint_step.sh。单测、预检、七折筛选及锁定后的六档 Validation 回放均通过。复用原七折视觉和教师缓存，各折用其余六折拟合 PCA 和临时门控，属于折外缓存代理评估，未嵌套重训视觉模型。使用原始正式门控评估 Validation，阈值 0.5，F 逐项复现原始预测，最大绝对差为 0。0.003 相对 0.009 的七折 mAP 全胜，均值 23.6087 对 21.8076，去掉任一折选优不变。Validation 主表差 +1.5344 / −5.5773 / −5.3285，15 部电影配对自助重采样 1,000 次（随机种子 1）下 mAP 差值 95% 分位区间 [+0.50, +2.93]。已同步并验证 output/bold_joint_step/seed1 与 logs/bold_joint_step/seed1，未接触 Test。
+
 ## 2026-12-24 BoLD 尾项恢复与表格
 
 20:53 原队列在 B8-C6 Ours fold3 三次 CUDA 图捕获错误后停下。已保留前三阶段检查点。23:28 启动 bold_all_tail 会话等待空卡续跑，保留原配置。新增 scripts/bold/all/resume_tail.py 与 result_table.py，已检查两套结果的名单人数、阶段数、末阶段指标及平均值。进度图和 CSV 已同步到本地 output/bold_all/seed1。
