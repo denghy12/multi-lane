@@ -1,3 +1,7 @@
+## 2026-12-24 EMOTIC 推理修正步长
+
+分支 codex/d9-vi-step 基于 6453638。冻结 seed 1 训练步长为 0.003 的原七折门控、图文模型、三路和旧头。四种划分各任务统一调整推理步长，按四组 Validation 末阶段 mAP 等权平均在 65 个候选中选定，再与原 0.003 对比 Test。入口 bash scripts/emotic/run_d9_vi_step.sh，日志和结果分别位于 logs、output 的 d9_vi_step/seed1。先逐人复现原始输出，未更改默认值。
+
 ## 2026-12-12 三种增量划分的图文修正
 
 codex/d9-vi-schedules 基于 fbd089f，复用各自七折与全量三路视觉归档及 CLIP 特征。B10-C4、B6-C5、B8-C6 分别 5、5、4 阶段，seed 1。图文映射增加 0.1 倍标签监督，软目标修正步长 0.003，同一任务原监督名单，禁止增加全零人物。入口 bash scripts/emotic/run_d9_vi_schedules.sh，先核对逐折名单、原始预测及小规模训练，再重训图文模型和门控，Validation 封存后 Test。结果与日志在 output、logs 的 d9_vi_schedules/seed1 目录。
