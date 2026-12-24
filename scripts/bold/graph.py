@@ -175,5 +175,38 @@ def trial():
               torch.cuda.max_memory_allocated()/2**20, flush=True)
 
 
+def check_epochs():
+    torch.use_deterministic_algorithms(True)
+    torch.set_num_threads(2)
+    r.set_seed(1, True)
+    root = directory("formal") / "branches/fold1"
+    cfg = read(root/"config.json")
+    model = d9.make_model(cfg)
+    for t in [0, 1]:
+        state = d9.read_state(root / f"compact_checkpoints/task{t}.pth", cfg, t)
+        d9.restore(model, state, t)
+        restore_rng(state["rng"])
+    task = 2
+    model.activate_task(task)
+    primary, adapters, opt, sched = d9.optimizer_for_task(model, cfg, task)
+    d9.DataLoader = PackedLoader
+    d9.update_batch = Steps()
+    source = CachedTrain()
+    ids = source.people(task, 1)[0]
+    reference = read(root/"history2.json")
+    for epoch in (1, 2):
+        row = d9.train_epoch(model, source, ids, task, epoch, cfg, primary, adapters, opt, {})
+        sched.step()
+        expected = reference[epoch-1]
+        for key in ("updates", "examples", "mean_batch_losses", "skipped", "sampling"):
+            assert row[key] == expected[key], (key, row[key], expected[key])
+        print("Identical", epoch, row["mean_batch_losses"], "s", row["seconds"],
+              "was", expected["seconds"], flush=True)
+
+
 if __name__ == "__main__":
-    trial()
+    import sys
+    if sys.argv[1:] == ["epochs"]:
+        check_epochs()
+    else:
+        trial()

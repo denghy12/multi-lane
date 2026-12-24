@@ -124,6 +124,10 @@ def run(mode, arm, root):
         torch.set_num_threads(2)
         model = d9.make_model(cfg)
         d9.DataLoader = PackedLoader
+        if os.environ.get("BOLD_GRAPH") == "1":
+            from scripts.bold.graph import Steps
+            d9.update_batch = Steps()
+            print("Using CUDA graph for complete BF16 batches", flush=True)
     recovery = root / "latest.pth"
     for t in tasks:
         final = root / "compact_checkpoints" / f"task{t}.pth"

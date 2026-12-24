@@ -117,6 +117,8 @@ def unpack_image(pixels, mean, std):
 
 
 class PackedLoader:
+    _copy_stream = None
+
     def __init__(self, *args, **kwargs):
         self.loader = DataLoader(*args, **kwargs)
 
@@ -124,7 +126,10 @@ class PackedLoader:
         return len(self.loader)
 
     def __iter__(self):
-        copy = torch.cuda.Stream()
+        # Avoid creating a fresh per-stream allocation pool every epoch.
+        if PackedLoader._copy_stream is None:
+            PackedLoader._copy_stream = torch.cuda.Stream()
+        copy = PackedLoader._copy_stream
         mean = torch.tensor(r.CLIP_IMAGE_MEAN, device="cuda").view(1, 3, 1, 1)
         std = torch.tensor(r.CLIP_IMAGE_STD, device="cuda").view(1, 3, 1, 1)
         copy.wait_stream(torch.cuda.current_stream())
