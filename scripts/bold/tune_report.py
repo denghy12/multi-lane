@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from scripts.bold.tune import (
     OUT, ORIGINAL, LOCK, DEFAULT, GRID, BASE, STAGES, NAMES, SIZES,
-    read, write, sha256_file, load, save_npz, build, teacher, predict, evaluate,
+    read, write, sha256_file, load, save_npz, build, teacher, prepare_pair, soften, evaluate,
     source, r, objective, pick, VAL, screen_summary)
 
 
@@ -37,11 +37,22 @@ def val_block(t, selected):
     index = {key:i for i,key in enumerate(stage.sample_ids)}
     take = np.asarray([index[name] for name in stage.roster_ids])
     np.testing.assert_array_equal(bank["face"][take], stage.roster_reliable.numpy())
-    reordered = replace(stage, sample_ids=stage.roster_ids, score_rows=torch.arange(len(take)),
-                        targets=stage.targets[take], reliable=stage.roster_reliable,
-                        inverse=stage.roster_inverse)
-    z = predict(reordered, heads, model.eval(), bank["q"][take], [DEFAULT, selected])
-    z = z[:,stage.score_rows.numpy()]
+    # Match fusion.corrected exactly, including the memory order of the
+    # sigmoid input. Vectorized sigmoid and its scalar tail may differ by 1 ULP.
+    roster = replace(stage, inverse=stage.roster_inverse, score_rows=torch.arange(len(take)))
+    scores = []
+    rows = stage.score_rows
+    with torch.no_grad():
+        for step, multiplier, alpha in [DEFAULT, selected]:
+            _, updated = prepare_pair(roster, model, heads, soften(bank["q"][take], multiplier),
+                                      "direct_soft", step)
+            prepared = replace(updated, aligned=updated.aligned[rows], reference=updated.reference[rows],
+                               score_reliable=stage.reliable, score_inverse=stage.inverse)
+            model.alpha = alpha
+            logits = model.eval().forward_prepared(prepared)[0]
+            assert torch.isfinite(logits).all()
+            scores.append(logits.float().sigmoid().numpy())
+    z = np.stack(scores)
     with np.load(ORIGINAL/f"ours/task{t}.npz") as old:
         np.testing.assert_array_equal(stage.sample_ids, old["ids"])
         np.testing.assert_array_equal(stage.targets.numpy(), old["targets"])
@@ -95,6 +106,7 @@ def table(two):
 def confirm():
     selected, folds = lock_info()
     print("Verified TRAIN lock before Val", selected, sha256_file(LOCK), flush=True)
+    torch.set_num_threads(2)
     val = source("val")
     assert not set(source("train").movies).intersection(val.movies)
     pieces = [val_block(t,selected) for t in STAGES]
