@@ -23,7 +23,7 @@ def stage(p,t,scores,ids,targets,smoke=False):
 
 def summary(stages):
     return {g:dict(stages=[s[g] for s in stages],summary=dict(stages[-1][g],
-            average_mAP=float(np.mean([s[g]['mAP'] for s in stages])))) for g in stages[0]}
+            average_mAP=float(np.mean([s[g]['mAP'] for s in stages])))) for g in ('cumulative','all_val')}
 
 
 def reuse():
