@@ -69,8 +69,9 @@ def make(R,protocol,m,p,out,mode):
 
 
 def run(m,p,mode):
-    smoke=mode=='smoke'
-    assert mode in ('formal','smoke') and not (m=='multi_lane' and p=='b5c3' and not smoke)
+    probe=mode.startswith('probe_')
+    smoke=mode!='formal'
+    assert (mode in ('formal','smoke') or probe) and not (m=='multi_lane' and p=='b5c3' and not smoke)
     out=ROOT/mode/p/m
     out.mkdir(parents=True,exist_ok=True)
     lock=(out/'lock').open('a')
@@ -111,6 +112,8 @@ def run(m,p,mode):
         batch=cfg['train_batch_size' if train else 'eval_batch_size']
         if smoke:
             limit=max(4*batch,256 if m in ['er','derpp','prs'] else 64) if train else 64
+            if probe:
+                limit=20*batch if train else 128
             idx=idx[:limit]
         view=dm._ProtocolDatasetView(data,idx,data.sample_ids,active,26,protocol.class_order_hash,split,report)
         kw={'prefetch_factor':1} if cfg['workers'] else {}
@@ -139,7 +142,14 @@ def run(m,p,mode):
         start=time.monotonic()
         print(time.ctime(),m,p,mode,t,'begin',flush=True)
         method.begin_task(runner.task_context(t))
+        if probe:
+            from .packing import barrier
+            barrier(mode,m,t)
+        start_compute=time.monotonic()
         method.train_task(loader(t,'train'),loader(t,'val'))
+        if probe:
+            torch.cuda.synchronize()
+        compute=time.monotonic()-start_compute
         pred=method.predict_scores(loader(t,'val',True))
         scores,ids,targets=pred.scores.cpu().numpy(),np.asarray(pred.sample_ids),pred.targets.cpu().numpy()
         result=stage(p,t,scores,ids,targets,smoke)
@@ -148,6 +158,7 @@ def run(m,p,mode):
         method.save_checkpoint(prefix.with_suffix('.pth'))
         method.end_task()
         torch.save((random.getstate(),np.random.get_state(),torch.get_rng_state(),torch.cuda.get_rng_state_all()),prefix.with_suffix('.rng'))
+        result['compute_seconds']=compute
         result['seconds']=time.monotonic()-start
         result['memory_MiB']=[torch.cuda.max_memory_allocated(i)//2**20 for i in range(torch.cuda.device_count())]
         write(prefix.with_suffix('.json'),result)
