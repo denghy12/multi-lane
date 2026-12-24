@@ -115,7 +115,7 @@ class Record:
             fused, bce, asl = d9.losses(outputs, labels.cuda().float(), self.inputs["face_training_valid"],
                                          len(labels), valid, classes, protect_branches=True)
         for dest, loss in [(self.first, bce), (self.second, asl)]:
-            for target, grad in zip(dest, torch.autograd.grad(loss+fused, proxies)):
+            for target, grad in zip(dest, torch.autograd.grad(loss+fused, proxies, retain_graph=loss is bce)):
                 target.copy_(grad)
         self.backward.replay()
         for p, grad in zip(self.params, self.grads):
