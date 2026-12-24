@@ -1,3 +1,7 @@
+## 2026-12-25 BoLD 步长复核已完成
+
+原 B8-C6 和四套增量协议、Joint 的步长对照均已完成，无需重复排队。主表保留统一配置。报告步长时区分门控训练与推理，引用 output/bold_step_match/seed1/summary.csv 与 paired.csv，Joint 选参依据为 joint_train_cv.csv 和 joint_train_lock.json。按电影重采样反映同一模型在不同电影样本上的波动，不能代替多随机种子复验。BoLD 官方 Test 真值未公开，现有结果只报告 Validation。
+
 ## 2026-12-24 Joint 步长记录
 
 保留原始统一步长与 Joint 专用七折步长的结果。引用 24.01 时注明仅 Joint 推理修正改为 0.003，属于观察原始 Validation 后安排的补充对照。主表和全验证集详见 output/bold_joint_step/seed1/validation.csv，选择依据见 train_cv.csv 和 selection.json。阈值 0.5 时 Joint-C 在 1,122 人中有 1,005 人没有任何正类预测，解释 F1 时计入这一差异。未进行阈值调参。
