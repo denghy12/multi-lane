@@ -1,6 +1,8 @@
 ## 2026-12-24 BoLD 单帧预处理与多人框复核
 
-exp/bold-single-frame 从 6453638 建立。BoLD 人物轨迹选帧和 SCRFD 人脸框预处理阶段，等待多人可视化复核。
+分支 exp/bold-single-frame 基于 6453638，预处理版本 25272d5。服务器独立工作树 multi-lane-main-bold-single-frame 通过 datasets 链接共享数据。正式单帧清单在 ./datasets/BoLD/processed/single_v2/annotations/{train,val,test}.jsonl，image_path 相对 single_v2。原官方电影划分 105 / 15 / 30 部，七折只针对训练电影，seed 1。同一片段优先同帧，未覆盖的人物另选帧。person_key 对应标注行，image_id 对应同一张图。每个标注人物保留一次。
+
+单帧共 10,279 张，人物 13,239 人次。Person 框由 18 点轨迹推算，含 119 条仅头部关键点的 head_only 记录。Face 按 face_reliable 控制，10,356 条可用，未启用的保留 Full、Person。26 类按名称转为项目 CLASS_ORDER，保留连续分数、阈值 0.5 的正例下标和 VAD。Train / Val 的 253 / 31 条全零样本保留。Test 未提供真值。多人样本复核中，B5-C3 尚未启动。
 
 ## 2026-12-12 三种增量划分的图文修正
 

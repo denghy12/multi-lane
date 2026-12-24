@@ -1,6 +1,20 @@
 ## 2026-12-24 BoLD 单帧预处理与多人框复核
 
-新增 scripts/bold/prepare.py、geometry.py 及单元测试。先跑每划分 24 个片段的 smoke，再处理官方清单。
+在 exp/bold-single-frame 实现 scripts/bold/{geometry,prepare,audit,preview}.py 和 tests/test_bold_single_frame.py。Git 同步服务器独立工作树，环境 cocoer-preprocess。对三个划分分别试抽 24 段，检查 157 个人物、近景截断和遮挡。对仅头部关键点的记录，按眼距与鼻耳距离补头肩范围。6 项单测通过，另核查 449 条稀疏关键点记录。
+
+全量入口及主要参数如下，复跑需使用尚不存在的输出目录。
+
+~~~bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NO_ALBUMENTATIONS_UPDATE=1
+python -m unittest discover -s tests -p test_bold_single_frame.py -v
+python -u -m scripts.bold.prepare --out datasets/BoLD/processed/single_v2 --checkpoint ../baseline_sources/cocoer_insightface/models/buffalo_l/det_10g.onnx --workers 36
+python -m scripts.bold.audit --root datasets/BoLD/processed/single_v2 --out output/bold_single_frame/v2
+python -m scripts.bold.preview --root datasets/BoLD/processed/single_v2 --out output/bold_single_frame/v2/review
+~~~
+
+处理 9,876 个片段，逐行核对 Train / Val / Test 共 9,222 / 1,153 / 2,864 条记录，复读 7,182 / 917 / 2,180 张图。每张图中人脸分配无重复，电影无跨划分重叠。SCRFD 640×640，检出阈值 0.5，可靠要求匹配唯一且无歧义、短边 ≥24 px、分数 ≥0.6。可用脸数分别为 7,231 / 914 / 2,211。2,516 张多人帧中，全部 / 部分 / 无启用脸的分别为 1,681 / 500 / 335 张。版本对比显示原图字节、人物与标签、帧号、候选脸完全一致，119 个头肩框更新，7 条匹配变化，4 条新增启用。抽查这 4 条未见明显错配。
+
+在 ./output/bold_single_frame/v2/ 保存 audit.json、flags.json、review/index.html、例外及版本对比图，已同步本地。远端 ./logs/bold_*v2.log 等日志同步至本地 ./logs/bold_single_frame/。共 15 条选帧回退至标注建议区间外、10 条弱姿态、14 条匹配歧义及 2 条极小人物框。姿态推算框可能截断或夹带其他人物，检查通过不代表真实定位准确率。未训练、未提交 Test。
 
 ## 2026-12-12 三种增量划分的图文修正
 

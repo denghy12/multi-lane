@@ -1,6 +1,6 @@
 ## 2026-12-24 BoLD 单帧预处理与多人框复核
 
-先核验同帧人物匹配、可靠人脸和回退情况。用户确认框图后方可启动 B5-C3。
+等待用户复核 ./output/bold_single_frame/v2/review/index.html 的 24 张多人样例及 ./output/bold_single_frame/v2/exceptions.jpg。以 single_v2 为当前候选，确认之后再接入 BoLD B5-C3，复用官方划分与训练电影七折。注意使用 face_reliable 控制人脸，避免仅看 valid_face。检查全零标签策略和同帧多目标分组。侧脸、遮挡、框交叠及仅头部关键点的记录需留意。Test 只可导出预测，不得当作有本地真值。暂未启动 B5-C3。
 
 ## 2026-12-12 三种增量划分的图文修正
 
