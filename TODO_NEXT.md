@@ -1,6 +1,8 @@
 ## 2026-12-24 BoLD B5-C3 双方法实验
 
-检查 logs/bold_b5c3/seed1 训练状态和八卡采样，接入冻结 CLIP 图文教师、折外融合和验证指标。Test 无真值，不提交。
+BoLD 单帧 B5-C3 已跑完，之前的等待确认、启动训练或等待评分事项均已完成。查看 ./output/bold_b5c3/seed1/formal/{report.md,validation.csv,class_ap.csv,checks.json}。主表中 Ours 的阶段 mAP 有 8/8 个阶段更高，最后 26 类中 19 类 AP 提高。结合每类正例数量看增减，特别留意正例极少的类。
+
+对外标注 BoLD 单帧、官方 Validation、seed 1、零回放和累计正例筛选规则，完整 Validation 补充表另列。当前比较为完整配置，无法单独归因于图文修正或某个视图。尚未做多种子和官方 Test 提交。暂不自动启动新实验。
 
 ## 2026-12-24 BoLD 单帧预处理与多人框复核
 
