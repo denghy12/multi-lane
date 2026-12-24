@@ -53,6 +53,7 @@ def refit(t):
     full, heads = load("formal",t,"full","train")
     raw = build(heads).prepare(full)
     m = init(heads,shared_pca(raw)[:2],width,hidden)
+    m.mask_first = True
     result = blank_capture(raw)
     covered = np.zeros(len(full.sample_ids),int)
     images = np.zeros(len(full.image_ids),int)
@@ -71,7 +72,7 @@ def refit(t):
         pass
     path = ROOT/f"fit/task{t}.pt"
     save_atomic(path,m.state_dict())
-    info = dict(task=t, lr=lr, steps=n, pca=width, hidden=hidden, alpha=1., seed=1,
+    info = dict(task=t, lr=lr, steps=n, pca=width, hidden=hidden, alpha=1., seed=1, mask_first=True,
                 loss_before_last_step=loss, supervised=len(covered), images=len(images),
                 gate_lock=sha256_file(lock_file("gate")), sha256=sha256_file(path))
     write(path.with_suffix(".json"),info)
@@ -85,7 +86,8 @@ def restored(t, heads, new):
     meta = read(path.with_suffix(".json"))
     assert sha256_file(path)==meta["sha256"]
     if new:
-        assert meta["alpha"]==1 and meta["gate_lock"]==sha256_file(lock_file("gate"))
+        m.mask_first = True
+        assert meta["mask_first"] and meta["alpha"]==1 and meta["gate_lock"]==sha256_file(lock_file("gate"))
         assert tuple(meta[k] for k in ("pca","hidden","lr","steps"))==config
     else:
         assert meta["correction_step"]==.003

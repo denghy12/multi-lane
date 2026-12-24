@@ -55,10 +55,23 @@ def pure(p, device="cpu"):
                     p.face_fraction.to(device), None)
 
 
+def readout(m, data, inputs):
+    """Mask per person before the softmax to avoid dividing by vanishing mass."""
+    if not getattr(m, "mask_first", False):
+        gate, _ = m._gate(inputs, len(inputs))
+        return m._readout(data, gate)
+    relative = m.network(inputs).reshape(len(inputs),2,512)
+    logits = torch.cat((torch.ones_like(relative[:,:1]), relative), dim=1)
+    logits = logits[data.score_inverse]
+    face = logits[:,2:].masked_fill(~data.score_reliable[:,None,None], -torch.inf)
+    weights = torch.cat((logits[:,:2],face),dim=1).softmax(1)
+    return F.linear((weights*data.aligned).sum(1), m.head_weights[0], m.head_biases[0])
+
+
 def predict(model, data):
     assert type(model) is UnrestrictedGate and data.reference is None
     with torch.no_grad():
-        z = model.forward_prepared(data)[0]
+        z = readout(model, data, model._input(data))
         return z.float().sigmoid()
 
 
@@ -72,8 +85,7 @@ def trajectory(m, train, y, lr, stops):
     opt = torch.optim.AdamW(m.network.parameters(), lr=lr, weight_decay=.01, foreach=False)
     for step in range(1, max(stops)+1):
         opt.zero_grad(set_to_none=True)
-        gate, _ = m._gate(inputs, images)
-        out = m._readout(train, gate)
+        out = readout(m, train, inputs)
         loss = (F.binary_cross_entropy_with_logits(out, y, reduction="none").mean(1)*weights).sum()
         loss.backward()
         opt.step()
@@ -122,7 +134,7 @@ def adjust(stage, heads, model, q, pair):
 
 
 def file(phase,t,f):
-    return ROOT/phase/f"fold{f}"/f"task{t}.npz"
+    return ROOT/("gate_masked" if phase=="gate" else phase)/f"fold{f}"/f"task{t}.npz"
 
 
 def check_prior(scores, pairs, rows, t, f):
@@ -165,6 +177,8 @@ def fold_scores(job):
     for t in STAGES:
         with np.load(file(phase,t,f)) as z:
             assert float(z["alpha"]) == 1.
+            if phase == "gate":
+                assert bool(z["mask_first"]) and str(z["lock"])==sha256_file(lock_file("text"))
             np.testing.assert_array_equal(z["grid"], grid)
             np.testing.assert_array_equal(z["ids"],np.asarray(data.sample_ids)[idx])
             blocks.append(z["scores"])
