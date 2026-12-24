@@ -67,11 +67,17 @@ def choose_frames(people, tracks):
     return selected, reasons
 
 
+def head_only(joints):
+    good = visible(joints)
+    return bool(not good[1:14].any() and good[[0, 14, 15, 16, 17]].sum() >= 2)
+
+
 def pose_box(track, frame, width, height):
     """Use nearby observations of the same joint to stabilize padded body bounds."""
     current = track[frame]
     keep = visible(current)
-    if keep.sum() < 4:
+    head_view = head_only(current)
+    if keep.sum() < 4 and not head_view:
         keep = visible(current, 0.05)
     if not keep.any():
         return None
@@ -90,6 +96,18 @@ def pose_box(track, frame, width, height):
     for a, b, scale in [(2, 5, .52), (0, 1, 1.05), (14, 15, 2.5), (16, 17, 1.1)]:
         if keep[a] and keep[b]:
             estimates.append(scale * np.linalg.norm(coords[a] - coords[b]))
+    if head_view:
+        # In profile, a nose and a single ear are more useful than foreshortened
+        # interocular distance. Bound the estimate in terms of observed extent.
+        if keep[0] and (keep[16] != keep[17]):
+            ear = 16 if keep[16] else 17
+            estimates.append(1.65 * np.linalg.norm(coords[0] - coords[ear]))
+        size = max(estimates, default=1.65 * max(w, h))
+        size = max(8., min(size, 2.6 * max(w, h)))
+        center = (lo[0] + hi[0]) / 2
+        return expand_box([center - 1.04 * size, lo[1] - .97 * size,
+                           center + 1.04 * size, hi[1] + 2.15 * size],
+                          width, height, 0)
     head = float(np.median(estimates)) if estimates else max(h * .20, w * .23)
     head = max(8, min(head, max(15, 1.3 * max(w, h))))
     margin_x = max(5, .12 * w, .38 * head, (.30 * h - w) / 2)
@@ -158,6 +176,7 @@ def match(tracks, t, faces, width, height):
         valid = bool(face and not ambiguous)
         reliable = valid and short >= 24 and face["score"] >= .6
         result[pid] = dict(
+            head_only=head_only(tracks[pid][t]),
             body_bbox=bodies[i], valid_person=bodies[i] is not None,
             matched_face_index=int(j) if face else None,
             face_bbox=face["bbox"] if face else None,

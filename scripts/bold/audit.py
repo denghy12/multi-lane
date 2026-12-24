@@ -60,8 +60,10 @@ def audit(root, source, out):
             w, h = p["image_width"], p["image_height"]
             box = p["body_bbox"]
             require(inside(box, w, h) == p["valid_person"], key)
+            counts["head_only"] += p["head_only"]
             counts["body_missing"] += not p["valid_person"]
-            counts["body_short_under_24"] += bool(box and min(box[2]-box[0], box[3]-box[1]) < 24)
+            tiny = bool(box and min(box[2]-box[0], box[3]-box[1]) < 24)
+            counts["body_short_under_24"] += tiny
             if p["face_bbox"]:
                 require(inside(p["face_bbox"], w, h), key)
                 det = p["detected_faces"][p["matched_face_index"]]
@@ -80,9 +82,9 @@ def audit(root, source, out):
                 counts["too_small"] += 1
             else:
                 counts["low_score"] += 1
-            if not p["valid_person"] or p["frame_reason"] != "window" or p["ambiguous_match"]:
+            if tiny or not p["valid_person"] or p["frame_reason"] != "window" or p["ambiguous_match"]:
                 flags.append({k: p[k] for k in ("sample_id", "image_path", "pose_points",
-                              "frame_reason", "valid_person", "ambiguous_match", "body_bbox")})
+                              "frame_reason", "head_only", "valid_person", "ambiguous_match", "body_bbox")})
             images[p["image_path"]].append(p)
             clips[p["clip"]].add(p["image_path"])
         for path, group in images.items():

@@ -42,6 +42,15 @@ class TestBoLD(unittest.TestCase):
         self.assertEqual(record["body_bbox"][-1], 128)
         self.assertIsNone(record["face_crop_bbox"])
 
+    def test_profile_with_no_shoulders(self):
+        points = np.zeros((18, 3))
+        points[[0, 14, 16]] = [[128, 164, .7], [122, 153, .5], [96, 171, .8]]
+        record = match({2: {0: points}}, 0, [], 480, 360)[2]
+        self.assertTrue(record["head_only"])
+        x, y, xx, yy = record["body_bbox"]
+        self.assertTrue(x < 85 and xx > 145 and y < 120 and yy > 260)
+        self.assertFalse(record["face_reliable"])
+
     def test_one_to_one(self):
         tracks = {0: {1: pose(50)}, 1: {1: pose(100)}}
         pairs = match(tracks, 1, [face(100), face(50)], 150, 140)
