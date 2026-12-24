@@ -51,13 +51,13 @@ def load(mode, t, arm, split):
     return stage, (a["head_weight"], a["head_bias"])
 
 
-def corrected(stage, model, heads, teacher, fold):
+def corrected(stage, model, heads, teacher, fold, step=.003):
     lookup = {name:i for i, name in enumerate(teacher["ids"])}
     take = np.array([lookup[p] for p in stage.roster_ids])
     assert (teacher["slot"][take] == fold).all()
     np.testing.assert_array_equal(teacher["face"][take], stage.roster_reliable.numpy())
     roster = replace(stage, inverse=stage.roster_inverse, score_rows=torch.arange(len(take)))
-    _, updated = prepare_pair(roster, model, heads, teacher["q"][take], "direct_soft", .003)
+    _, updated = prepare_pair(roster, model, heads, teacher["q"][take], "direct_soft", step)
     rows = stage.score_rows
     return replace(updated, aligned=updated.aligned[rows], reference=updated.reference[rows],
                    score_reliable=stage.reliable, score_inverse=stage.inverse)
@@ -97,7 +97,7 @@ def fit(mode, t):
 
 
 @torch.no_grad()
-def predict(mode, t):
+def predict(mode, t, inference_step=.003):
     root = directory(mode)
     val, heads = load(mode, t, "full", "val")
     model = gates.build(*(torch.from_numpy(h) for h in heads), 1.)
@@ -105,7 +105,7 @@ def predict(mode, t):
     assert sha256_file(path) == read(path.with_suffix(".json"))["sha256"]
     model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
     with np.load(root/"teachers"/f"task{t}/val.npz") as f:
-        prepared = corrected(val, model.eval(), heads, dict(f), -1)
+        prepared = corrected(val, model.eval(), heads, dict(f), -1, inference_step)
     logits = model.forward_prepared(prepared)[0]
     assert torch.isfinite(logits).all()
     p = logits.float().sigmoid()

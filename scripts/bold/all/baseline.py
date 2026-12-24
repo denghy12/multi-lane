@@ -85,6 +85,10 @@ def run(m,p,mode):
     protocol=R.BenchmarkProtocol.from_dict(spec(p,'A' if inputs=='full' else 'B')).with_seed(1)
     method,transforms=make(R,protocol,m,p,out,inputs)
     actual=dataclasses.asdict(method.options)
+    if m=='prs':
+        actual.update(dataclasses.asdict(method.replay_options))
+    if m=='derpp':
+        actual.update({'derpp_'+k:v for k,v in dataclasses.asdict(method.derpp_options).items()})
     for k,v in cfg['options'].items():
         if isinstance(actual.get(k),tuple):
             actual[k]=list(actual[k])

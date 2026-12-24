@@ -25,7 +25,7 @@ from scripts.bold.data import Data, DATA, PackedLoader, directory
 def config_for(arm, smoke, budgets):
     inputs = input_paths()
     legacy = arm == "multilane"
-    cfg = dict(arm=arm, seed=1, dataset="BoLD", smoke=smoke, protocol="B5-C3",
+    cfg = dict(arm=arm, seed=1, dataset="BoLD", smoke=smoke, protocol=os.environ.get("BOLD_PROTOCOL","B5-C3"),
                task_sizes=list(r.TASK_SIZES), epochs=1 if smoke else 30,
                workers=2, batch_size=64, micro_batch_size=64, lr=.0125, weight_decay=0.,
                optimizer="Adam", scheduler="cosine", clip_checkpoint=str(inputs.clip_checkpoint),
@@ -96,7 +96,7 @@ def legacy_score(model, task, source, root):
 def run(mode, arm, root):
     legacy = arm == "multilane"
     smoke = mode == "smoke"
-    tasks = range(2 if smoke else 8)
+    tasks = range(min(2,len(r.TASK_SIZES)) if smoke else len(r.TASK_SIZES))
     fold = int(arm[4:]) if arm.startswith("fold") else None
     if not legacy and os.environ.get("BOLD_CACHE") == "1":
         from scripts.bold.cache import CachedTrain
