@@ -1,3 +1,9 @@
+## 2026-12-24 BoLD seed 1 全部训练已启动
+
+实验分支 `exp/bold-all-seed1` 从 `e1fab77` 创建。服务器独立工作树 `multi-lane-main-bold-all-seed1`。BoLD single_v2 仅访问 Train 9,222 人与 Validation 1,153 人。主表按已见类至少一个正标签筛选，最终 1,122 人，另报全验证集。未提交 Test。16 基线各四协议，Ours 四协议及 Joint-26 一组，共 69 组。B5-C3 复用 MULTI-LANE 和 Ours correction，剩余 67 组拆成 63 个基线任务、32 条三视图路径。图文教师和门控另起 CPU 任务。
+
+配置在 `scripts/bold/all/`，入口为 `bash scripts/bold/run_all.sh queue`。Ours 固定训练修正 0.003、推理修正 0.009、温度倍率 1、纯学习门控、PCA 32、隐藏层 16、100 步、AdamW 0.003。B5-C3 的取舍已见过 Validation 对照，其他协议不再按验证结果更换参数。Joint-26 使用一次 26 类学习，汇总表不列 Avg. mAP。
+
 ## 2026-12-24 BoLD B5-C3 纯学习融合调参
 
 BoLD single_v2、B5-C3、seed 1、零回放。exp/bold-b5c3-learned 基于 2743f73，服务器独立工作树 multi-lane-main-bold-b5c3-learned。所有配置只使用学习融合，alpha=1，预测阈值 0.5，逐图逐维学习，Face 不可靠时屏蔽对应通道。三路视觉模型、教师和原始预测保留。仅在训练电影上选参，随后锁定结果。下方旧的混合权重实验属于单独对照。

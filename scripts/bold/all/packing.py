@@ -1,59 +1,37 @@
-"""Calibrate CCIM plus up to one secondary job on each of the three devices."""
-import os
-import subprocess
-import sys
-import time
-from .common import ROOT,LOG,write,read
-
-MAIN='emot_net_ccim_ft'
-GPU={MAIN:'0,1,2','multi_lane':'0','emot_net_ft':'1','finetune':'2'}
-SIDE=list(GPU)[1:]
-
-
-def barrier(mode,name,t):
-    folder=ROOT/mode/'ready'
-    write(folder/f'{name}_{t}',dict(timestamp=time.time()))
-    expected=list(GPU) if mode.endswith('shared') else ([MAIN] if name==MAIN else SIDE)
-    start=time.monotonic()
-    while not all((folder/f'{m}_{t}').exists() for m in expected):
-        if time.monotonic()-start>180:
-            raise TimeoutError('probe barrier')
-        time.sleep(.1)
+"""Placement by measured resident memory and projected peaks, in MiB."""
+FLOOR=16000
+GUARD=2100
+CEILING=21950
+TOWER=2300
+# First element is steady memory, second allows for later tasks/replay.
+MEM=dict(benet_ft=(18000,19300),cocoer_ft=(15800,18200),ours=(9800,14000),
+         emot_net_ccim_ft=(1200,TOWER),emot_net_ft=(1800,3500),multi_lane=(2450,3500),
+         csc=(7800,9300),krt=(6700,11000),l3a=(7100,8500),derpp=(9400,13300),
+         er=(6800,9800),prs=(6800,9800),agcn=(3600,4900),ewc=(5800,7200),
+         finetune=(5100,6200),lwf=(5500,6600),emotionclip_ft=(3600,6400))
 
 
-def trial(mode,methods):
-    jobs={}
-    for m in methods:
-        with (LOG/f'{mode}_{m}.log').open('a') as log:
-            jobs[m]=subprocess.Popen([sys.executable,'-u','-m','scripts.bold.all.baseline',m,'b6c5',mode],
-                env=dict(os.environ,CUDA_VISIBLE_DEVICES=GPU[m]),stdout=log,stderr=subprocess.STDOUT)
-    codes={m:x.wait() for m,x in jobs.items()}
-    if any(codes.values()):
-        raise RuntimeError(codes)
-    return {m:[read(ROOT/mode/'b6c5'/m/f'task{i}.json')['compute_seconds'] for i in range(2)] for m in methods}
+def costs(key):
+    return (8600,9800) if key.startswith('joint26/') else MEM[key.split('/')[1]]
 
 
-def accept(solo,shared):
-    for i in range(2):
-        if shared[MAIN][i]>1.25*solo[MAIN][i]:
-            return False
-        for m in SIDE:
-            if solo[m][i]/shared[m][i]+solo[MAIN][i]/shared[MAIN][i]<=1.1:
-                return False
-        if max(shared[m][i] for m in GPU)>=solo[MAIN][i]+max(solo[m][i] for m in SIDE):
-            return False
-    return True
-
-
-def run():
-    prefix='probe_'+str(int(time.time()))+'_'
-    solo=trial(prefix+'solo',[MAIN])
-    solo.update(trial(prefix+'solo',SIDE))
-    shared=trial(prefix+'shared',list(GPU))
-    report=dict(enabled=accept(solo,shared),solo=solo,shared=shared,trial=prefix)
-    print(report,flush=True)
-    write(LOG/'packing.json',report)
-
-
-if __name__=='__main__':
-    run()
+def choose(active,eligible,used,free,durations,reserve=0):
+    if used>FLOOR or len(active)>=3 or (not active and used>700):
+        return None
+    if any(k.endswith(('/benet_ft','/cocoer_ft')) for k in active):
+        return None
+    peak=max(used,sum(costs(k)[1] for k in active))+reserve
+    choices=[]
+    for k in eligible:
+        estimate,cap=costs(k)
+        if cap+peak>CEILING or cap+GUARD+reserve>free:
+            continue
+        if active and k.endswith(('/benet_ft','/cocoer_ft')):
+            continue
+        if not active or all(x.endswith('/emot_net_ccim_ft') for x in active):
+            rank=(k.startswith('joint26/'),k.endswith('/full'),durations[k])
+        else:
+            projected=estimate+used
+            rank=(projected>FLOOR, -abs(projected-17900), durations[k])
+        choices.append((rank,k))
+    return max(choices)[1] if choices else None

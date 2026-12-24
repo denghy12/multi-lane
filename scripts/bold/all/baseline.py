@@ -77,9 +77,8 @@ def make(R,protocol,m,p,out,mode):
 
 
 def run(m,p,mode):
-    probe=mode.startswith('probe_')
-    smoke=mode!='formal'
-    assert (mode in ('formal','smoke') or probe) and not (m=='multi_lane' and p=='b5c3' and not smoke)
+    smoke=mode=='smoke'
+    assert mode in ('formal','smoke') and not (m=='multi_lane' and p=='b5c3' and not smoke)
     out=ROOT/mode/p/m
     out.mkdir(parents=True,exist_ok=True)
     lock=(out/'lock').open('a')
@@ -120,8 +119,6 @@ def run(m,p,mode):
         batch=cfg['train_batch_size' if train else 'eval_batch_size']
         if smoke:
             limit=max(4*batch,256 if m in ['er','derpp','prs'] else 64) if train else 64
-            if probe:
-                limit=20*batch if train else 128
             idx=idx[:limit]
         view=dm._ProtocolDatasetView(data,idx,data.sample_ids,active,26,protocol.class_order_hash,split,report)
         kw={'prefetch_factor':1} if cfg['workers'] else {}
@@ -154,13 +151,8 @@ def run(m,p,mode):
             params=[x for x in method.model.parameters() if x.requires_grad]
             digest=hashlib.sha256(b''.join(x.detach().cpu().numpy().tobytes() for x in params)).hexdigest()
             write(out/'initial.json',dict(sha256=digest,initialization_threads=72))
-        if probe:
-            from .packing import barrier
-            barrier(mode,m,t)
         start_compute=time.monotonic()
         method.train_task(loader(t,'train'),loader(t,'val'))
-        if probe:
-            torch.cuda.synchronize()
         compute=time.monotonic()-start_compute
         pred=method.predict_scores(loader(t,'val',True))
         scores,ids,targets=pred.scores.cpu().numpy(),np.asarray(pred.sample_ids),pred.targets.cpu().numpy()

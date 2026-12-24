@@ -6,17 +6,16 @@ import shlex
 import shutil
 import subprocess
 import time
+from .packing import choose, costs, CEILING, GUARD, TOWER, FLOOR
 from .common import (ROOT,LOG,Path,OURS,INCREMENTAL,ARMS,BASELINES,SIZES,read,write)
 
 FORMAL=ROOT/'formal'
 CCIM='emot_net_ccim_ft'
 TOWERS=[0,1,2]
-BENCH='calibration'
 DURATIONS=read(Path(__file__).with_name('minutes.json'))
 CPU=[f'{p}/ours/{a}' for p in OURS for a in ['teacher','fusion']]
 JOBS=list(DURATIONS)+CPU
 STATE=LOG/'dispatch.json'
-PACK=LOG/'packing.json'
 
 
 def validate():
@@ -29,15 +28,11 @@ def validate():
 
 
 def marker(key):
-    if key==BENCH:
-        return PACK
     p,m,*arm=key.split('/')
     return FORMAL/p/m/(arm[0]+'.json' if arm else 'metrics.json')
 
 
 def command(key):
-    if key==BENCH:
-        return ['packing']
     p,m,*arm=key.split('/')
     if m=='ours':
         return ['ours',p,'formal',*arm]
@@ -99,9 +94,9 @@ def launch(state,key,gpus):
 
 
 def resource_sample():
-    text=subprocess.check_output(['nvidia-smi','--query-gpu=index,memory.free,utilization.gpu,power.draw',
+    text=subprocess.check_output(['nvidia-smi','--query-gpu=index,memory.free,utilization.gpu,power.draw,memory.used',
                                  '--format=csv,noheader,nounits'],text=True)
-    free={}
+    free,used={},{}
     mem=int(next(s.split()[1] for s in Path('/proc/meminfo').read_text().splitlines() if s.startswith('MemAvailable:')))//1024
     shm=shutil.disk_usage('/dev/shm')
     disk=shutil.disk_usage(ROOT).free//2**30
@@ -109,9 +104,10 @@ def resource_sample():
         for line in text.splitlines():
             i,v,*other=line.split(',')
             free[int(i)]=int(v)
+            used[int(i)]=int(other[-1])
             print(time.strftime('%F %T'),line,mem,shm.free//2**20,disk,sep=',',file=f)
     assert set(free)==set(range(8))
-    return free,(mem>=32768 and shm.free>shm.total//4 and disk>=80)
+    return free,used,(mem>=32768 and shm.free>shm.total//4 and disk>=80)
 
 
 def ready(key,done):
@@ -121,7 +117,7 @@ def ready(key,done):
 
 
 def cycle(state):
-    free,healthy=resource_sample()
+    free,used,healthy=resource_sample()
     done={k for k in JOBS if marker(k).is_file()}
     running={}
     for k,v in state.items():
@@ -132,55 +128,44 @@ def cycle(state):
         else:
             v['stopped']=time.time()
             print(time.ctime(),'completed' if marker(k).exists() else 'failed',k,v['tag'],flush=True)
-            if k==BENCH and not PACK.exists():
-                write(PACK,dict(enabled=False,reason='probe_failed'))
     write(STATE,state)
-    failed={k for k,v in state.items() if k not in done and k not in running and k!=BENCH and v['tries']>=3}
+    failed={k for k,v in state.items() if k not in done and k not in running and v['tries']>=3}
     pending=[k for k in JOBS if k not in done|failed and k not in running and ready(k,done)]
     def retry(k):
         return time.time()-state.get(k,{}).get('stopped',0)>30
-    busy=[i for v in running.values() for i in v['gpus']]
-    idle=[i for i in range(8) if i not in busy and free[i]>22500]
+    def on(g):
+        return [k for k,v in running.items() if g in v['gpus']]
     def start(k,ids):
         launch(state,k,ids)
         running[k]=state[k]
-        if k in pending:
-            pending.remove(k)
-        for i in ids:
-            if i in idle:
-                idle.remove(i)
+        pending.remove(k)
     if healthy:
         for k in pending[:]:
             if k in CPU and retry(k):
                 start(k,[])
         towers=[k for k in pending if k.endswith('/'+CCIM)]
-        primary=next((k for k in running if k.endswith('/'+CCIM)),None)
-        side_ok=PACK.exists() and read(PACK).get('enabled') and all(
-            k.split('/')[-1] in ('multi_lane','finetune','emot_net_ft') for k,v in running.items()
-            if set(v['gpus']).intersection(TOWERS)) and all(free[g]>6250 for g in TOWERS)
-        if towers and not primary and (set(TOWERS)<=set(idle) or side_ok):
-            if not PACK.exists() and 'b5c3/'+CCIM in done and len(towers)>=2:
-                start(BENCH,TOWERS)
-            elif retry(towers[0]):
-                primary=towers[0]
-                start(primary,TOWERS)
-        if primary and PACK.exists() and read(PACK).get('enabled') and not failed:
-            for gpu,m,reserve in [(0,'multi_lane',3500),(1,'emot_net_ft',3500),(2,'finetune',6500)]:
-                choices=[k for k in pending if k.endswith('/'+m) and k not in state]
-                if choices and busy.count(gpu)<=1 and free[gpu]>reserve+2750 and time.time()-state[primary]['started']>60*(gpu+1):
-                    start(max(choices,key=DURATIONS.get),[gpu])
-        for gpu in idle[:]:
-            if gpu in TOWERS and towers:
+        primary=any(k.endswith('/'+CCIM) for k in running)
+        if towers and not primary and retry(towers[0]):
+            if all(len(on(i))<3 and free[i]>=GUARD+TOWER and
+                   (on(i) or used[i]<700) and sum(costs(k)[1] for k in on(i))+TOWER<=CEILING
+                   for i in TOWERS):
+                start(towers[0],TOWERS)
+                primary=True
+        for gpu in sorted(used,key=used.get):
+            active=on(gpu)
+            reserve=TOWER if gpu in TOWERS and towers and not primary else 0
+            if reserve and len(active)>=2:
                 continue
-            eligible=[k for k in pending if k in DURATIONS and not k.endswith('/'+CCIM) and retry(k)]
-            if not eligible:
-                break
-            def priority(k):
-                return (k.startswith('joint26/') and gpu==3,k.endswith('/full'),DURATIONS[k])
-            start(max(eligible,key=priority),[gpu])
+            if any(time.time()-state[k]['started']<45 for k in active):
+                continue
+            eligible=[k for k in pending if k in DURATIONS and not k.endswith('/'+CCIM)
+                      and retry(k) and (not active or k not in state)]
+            next_job=choose(active,eligible,used[gpu],free[gpu],DURATIONS,reserve)
+            if next_job:
+                start(next_job,[gpu])
     total=table()
     status=dict(updated=time.strftime('%F %T'),resources_ok=healthy,results=total,expected_results=69,
-                gpu_done=len(done.intersection(DURATIONS)),gpu_total=95,done=sorted(done),
+                memory_target_mib=FLOOR,used_mib=used,gpu_done=len(done.intersection(DURATIONS)),gpu_total=95,done=sorted(done),
                 running=running,failed=sorted(failed),queued=sorted(set(JOBS)-done-set(running)-failed))
     write(LOG/'status.json',status)
     if len(done)==len(JOBS) and total==69:
