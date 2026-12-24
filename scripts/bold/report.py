@@ -2,6 +2,8 @@
 import csv
 import json
 import math
+import re
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -67,6 +69,9 @@ def verify_train(train, tasks):
         root = ROOT / "branches" / arm
         config = read(root/"config.json")
         assert config["seed"] == 1 and config["epochs"] == 30 and config["batch_size"] == 64
+        if tasks == len(TASK_SIZES):
+            assert read(root/"training_complete.json") == dict(arm=arm, tasks=tasks, mode="formal")
+        assert config["task_sizes"] == list(TASK_SIZES) and not config["smoke"]
         fold = int(arm[4:]) if arm.startswith("fold") else None
         total, skips, retries = 0, 0, 0
         for t in range(tasks):
@@ -90,12 +95,89 @@ def verify_train(train, tasks):
                 capture = read(ROOT/f"capture/{arm}/train/task{t}.json")
                 assert capture["checkpoint"] == sha256_file(root/f"compact_checkpoints/task{t}.pth")
                 assert capture["scored"] == (size if fold is None else size-len(roster))
-            assert read(ROOT/f"fit/task{t}.json")["supervised"] == size
+                teacher = ROOT / f"teachers/task{t}/fold{-1 if fold is None else fold}"
+                meta = read(teacher.with_suffix(".json"))
+                assert meta["people"] == len(roster) and meta["sha256"] == sha256_file(teacher.with_suffix(".pt"))
+                if fold is None:
+                    fit = read(ROOT/f"fit/task{t}.json")
+                    assert fit["supervised"] == size and fit["history"]["steps"] == 100
+                    assert fit["sha256"] == sha256_file(ROOT/f"fit/task{t}.pt")
+                    sample = read(ROOT/f"capture/full/val/task{t}.json")
+                    assert sample["scored"] == 1153 and sample["checkpoint"] == capture["checkpoint"]
         results[arm] = dict(updates=total, skipped=skips, fp32_retries=retries)
     return results
 
 
-def export(metrics, audit):
+def verify_restarts():
+    repeated = {}
+    for path in sorted((LOG / "formal").glob("*.log")):
+        entries = {}
+        count = 0
+        for line in path.read_text().splitlines():
+            row = re.fullmatch(r"(\w+) (\d+) (\d+) (.*) skips (\d+) s .*", line)
+            if row is None:
+                continue
+            arm, task, epoch, loss, skip = row.groups()
+            assert arm == path.stem
+            k = (int(task), int(epoch))
+            if k in entries:
+                assert entries[k] == (loss, skip), (arm, k)
+                count += 1
+            entries[k] = loss, skip
+        repeated[path.stem] = count
+    return repeated
+
+
+def gpu_samples():
+    # A previous monitor can continue while waiting for the baseline. Use
+    # just the latest launcher at each time, without overlapping its samples.
+    records = []
+    graph = None
+    for name in ("gpu.csv", "resume_gpu.csv", "graph_gpu.csv"):
+        path = LOG/name
+        if not path.exists():
+            continue
+        rows = []
+        with path.open() as stream:
+            for row in csv.reader(stream):
+                if len(row) == 5:
+                    stamp = datetime.strptime(row[0], "%Y/%m/%d %H:%M:%S.%f")
+                    rows.append((stamp, int(row[1]), int(row[2]), int(row[3])))
+        if rows:
+            if name == "graph_gpu.csv":
+                graph = rows[0][0]
+            records = [r for r in records if r[0] < rows[0][0]] + rows
+    if not records:
+        return {}
+    starts = [s for s in (LOG/"visual.log").read_text().splitlines() if s.endswith(" formal")]
+    if not starts:
+        return {}
+    start = datetime.strptime(starts[0].replace(" CST ", " "), "%a %b %d %H:%M:%S %Y formal")
+    stops = [datetime.fromtimestamp(f.stat().st_mtime)
+             for f in (ROOT/"branches").glob("*/training_complete.json") if f.parent.name != "multilane"]
+    end = max(stops) if len(stops) == 8 else records[-1][0]
+    periods = [("formal", start, end)]
+    if graph is not None:
+        periods.append(("graph_eight", graph, min(stops) if stops else end))
+    result = {}
+    with (ROOT/"gpu.csv").open("w") as f:
+        w = csv.writer(f)
+        w.writerow(["period", "gpu", "samples", "mean_util_pct", "peak_util_pct", "peak_mem_MiB"])
+        for key, a, b in periods:
+            active = [(i,u,m) for stamp,i,u,m in records if a <= stamp <= b]
+            means = []
+            for i in range(8):
+                matches = [(u,m) for gpu,u,m in active if gpu == i]
+                if matches:
+                    usage, memory = zip(*matches)
+                    means.append(float(np.mean(usage)))
+                    w.writerow([key, i, len(usage), means[-1], max(usage), max(memory)])
+            if len(means) == 8:
+                result[key] = dict(start=str(a), end=str(b), mean=float(np.mean(means)), per_gpu=means)
+    return result
+
+
+def export(metrics, audit, val, repeats, gpu):
     n = metrics["tasks"]
     lines = [f"# BoLD 单帧 B5-C3 对比　{n}/8 阶段", "",
              "官方 Validation，seed 1。各阶段先按已见类别中至少一个正标签筛选人物，阈值为预测概率严格大于 0.5。"
@@ -121,6 +203,16 @@ def export(metrics, audit):
               "| 训练路径 | 优化器更新 | 跳步 | FP32 重算 |", "|---|---:|---:|---:|"]
     for name, counts in audit.items():
         lines.append(f'| {name} | {counts["updates"]} | {counts["skipped"]} | {counts["fp32_retries"]} |')
+    lines += ["", f"日志中有 {sum(repeats.values())} 个重复轮次，逐一核对损失与跳步数一致。仅按保存的训练历史累计更新次数。"]
+    if gpu:
+        lines += ["", "## 八卡使用情况", "",
+                  "每 15 秒从 nvidia-smi 采样。正式训练从启动至最后一个视觉模型完成，包含启动和切换开销。"
+                  "启用 CUDA Graph 后的八卡区间统计到第一个三路模型完成。", "",
+                  "| 统计区间 | 八卡均值 | 各卡均值范围 |", "|---|---:|---:|"]
+        for name, item in gpu.items():
+            title = "全部正式训练" if name == "formal" else "启用 CUDA Graph 后八卡同时训练"
+            usage = item["per_gpu"]
+            lines.append(f'| {title} | {item["mean"]:.1f}% | {min(usage):.1f}%–{max(usage):.1f}% |')
     (ROOT/"report.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
     with (ROOT/"validation.csv").open("w") as f:
         w = csv.writer(f)
@@ -131,11 +223,11 @@ def export(metrics, audit):
                     w.writerow([group, model, s["task_id"]+1, s["seen_classes"],s["samples"],s["mAP"],s["cF1"],s["oF1"]])
     with (ROOT/"class_ap.csv").open("w") as f:
         w = csv.writer(f)
-        w.writerow(["subset","class","MULTI-LANE","Ours","delta"])
+        w.writerow(["subset","class","MULTI-LANE","Ours","delta","positive_people"])
         for group in ("cumulative","all_val"):
             a,b = [metrics[group][arm]["stages"][-1]["per_class_ap"] for arm in ARMS]
-            for label, x, y in zip(CLASS_ORDER, a, b):
-                w.writerow([group,label,x,y,y-x])
+            for i, (label, x, y) in enumerate(zip(CLASS_ORDER, a, b)):
+                w.writerow([group,label,x,y,y-x,sum(i in row for row in val.targets)])
 
 
 if __name__ == "__main__":
@@ -143,6 +235,8 @@ if __name__ == "__main__":
     validation, train = Data("val"), Data("train")
     verify_scores(validation, results)
     checks = verify_train(train, results["tasks"])
-    export(results, checks)
-    write(ROOT/"checks.json", dict(tasks=results["tasks"], train=checks, predictions_verified=True))
+    repeats, gpu = verify_restarts(), gpu_samples()
+    export(results, checks, validation, repeats, gpu)
+    write(ROOT/"checks.json", dict(tasks=results["tasks"], train=checks, predictions_verified=True,
+                                   duplicate_epochs_verified=repeats, gpu=gpu))
     print((ROOT/"report.md").read_text())
