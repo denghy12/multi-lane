@@ -45,12 +45,12 @@ def identity():
     return {str(p):sha256_file(p) for p in [Path(__file__), *[ROOT/n/'val.json' for n in SIZES]]}
 
 
-def load_gate(path, first):
+def load_gate(path, first, train_step=BASE):
     meta = read(path.with_suffix('.json'))
     require_digest(path, meta['sha256'])
     state = torch.load(path, weights_only=True, map_location='cpu')
     if first:
-        if meta['family'] != 'direct_soft' or meta['step'] != BASE:
+        if meta['family'] != 'direct_soft' or meta['step'] != train_step:
             raise ValueError('Expected the original continuous correction')
         state = state['state']
     model = build(state['head_weights'],state['head_biases'],1.)

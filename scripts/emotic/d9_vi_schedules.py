@@ -150,16 +150,19 @@ class Run:
         write_json(self.out/'audit.json', dict(tasks=audit, folds_sha256=sha256_file(self.folds),
                    seed=1, step=STEP, teacher=teacher.TRAINING, gate_steps=100))
 
-    def corrected(self, stage, model, heads, q):
+    def corrected(self, stage, model, heads, q, step=STEP):
         # Correct all visible people before pooling, restrict loss/readout to original rows.
         roster = replace(stage, inverse=stage.roster_inverse, score_rows=torch.arange(len(stage.roster_ids)))
-        _, updated = prepare_pair(roster, model, heads, q, 'direct_soft', STEP)
+        _, updated = prepare_pair(roster, model, heads, q, 'direct_soft', step)
         rows = stage.score_rows
         return replace(updated, aligned=updated.aligned[rows], reference=updated.reference[rows],
                        score_reliable=stage.reliable, score_inverse=stage.inverse)
 
     def fit_gate(self, task):
         teacher.assemble('align', task)
+        self.fit_from_teacher(task)
+
+    def fit_from_teacher(self, task, step=STEP, steps=100):
         order, face, q, slot = teacher.train_q('strict', task)
         full, heads = self.capture('train', task)
         saved = self.original(task)
@@ -173,7 +176,7 @@ class Run:
             ix = [order[p] for p in stage.roster_ids]
             np.testing.assert_array_equal(slot[ix], np.full(len(ix), f))
             np.testing.assert_array_equal(face[ix], stage.roster_reliable.numpy())
-            p = self.corrected(stage, model, native, q[ix])
+            p = self.corrected(stage, model, native, q[ix], step)
             images = np.flatnonzero(np.isin(full.image_ids, stage.image_ids))
             own, people, rows = capture_rows(full, stage, images)
             ready.image_means[images] = p.image_means[own]
@@ -181,10 +184,10 @@ class Run:
             ready.reference[people] = p.reference[rows]
             seen[images] += 1
         np.testing.assert_array_equal(seen, np.ones_like(seen))
-        hist = gates.train_prepared(ready, model, full.targets, 100)
+        hist = gates.train_prepared(ready, model, full.targets, steps)
         dest = self.out/'fit'/f'task{task}.pt'
         save_atomic(dest, model.state_dict())
-        write_json(dest.with_suffix('.json'), dict(task=task, history=hist, sha256=sha256_file(dest)))
+        write_json(dest.with_suffix('.json'), dict(task=task, step=step, history=hist, sha256=sha256_file(dest)))
         print('Fitted gate', self.protocol, task, hist['final_bce'], flush=True)
 
     def identity(self):
