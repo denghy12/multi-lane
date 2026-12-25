@@ -1,3 +1,9 @@
+## 2026-12-25 BoLD EmoGrowth 四种协议训练完成
+
+服务器于 11:06:11 至 11:09:02 执行 bdfc99c。原版对照和边界条件两项测试、电影隔离检查、B5-C3 前两阶段小样本预检通过。GPU 0–3 并行运行四种协议，完整 22 阶段通过历史、选轮、权重元信息、样本、标签与逐阶段预测指标复核。全程仅类别监督。Adam 固定学习率 0.0001、权重衰减 0.005、batch 128、2 workers，首阶段 40 轮后续 30 轮。每阶段每人一次随机训练视图，link 0.005、logit KD 1、data KD 1、affect KD 0，F1 阈值 0.5。结果与日志已同步到本地并校验文件摘要。
+
+本地输出目录内 results.csv 包含累计和完整 Validation 两种口径。BoLD_cumulative_Joint_selected.csv 和 BoLD_all_val_Joint_selected.csv 将新增方法并入原基准，Joint† 使用 0.003→0.003。每表 19 行，包括 17 个对比方法、Ours 与 Joint†。
+
 ## 2026-12-25 BoLD 步长对照与 B8-C6 补齐
 
 原实验 fold3 从第四阶段恢复，完成特征提取和融合，两套 Validation 口径最终表格和 results.csv 已同步。新分支 exp/bold-step-match 的训练入口为 bash scripts/bold/run_step_match.sh，复核入口为 python -m scripts.bold.step_match_report。运行版本分别为 314e999、73a8e32。单元测试两项及首折预检通过。复用已存档的原始门控，调整训练修正步长时重新拟合各阶段门控，未改变视觉或教师模型。PCA 32，隐藏层 16，AdamW 学习率 0.003，权重衰减 0.01，全批 100 步，学习融合比例 1，分类阈值 0.5。

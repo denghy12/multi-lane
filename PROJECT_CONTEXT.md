@@ -1,3 +1,9 @@
+## 2026-12-25 BoLD 增补 EmoGrowth（无 VAD）
+
+exp/bold-emogrowth 从 e9c4b5b 创建。用户给出的 EMOTIC 行逐项匹配 emogrowth_seed1_20261218 的 EmoGrowth-noVAD，归档代码 5e1b273，使用 EmoGrowth-old 上游校验文件和冻结的 OpenAI CLIP ViT-B/16 整帧特征。入口 bash scripts/bold/run_emogrowth.sh，训练与核验脚本 scripts/bold/emogrowth.py。沿用原 4 种划分，seed 1，Memory 0。输入 datasets/BoLD/processed/single_v2，输出 output/bold_emogrowth/seed1，日志 logs/bold_emogrowth/seed1。BoLD 以当前类别 Validation mAP 选择最早最佳轮，评分也来自 Validation，未评估隐藏 Test。
+
+主表末阶段 1122 人，B5-C3、B10-C4、B6-C5、B8-C6 的 Last mAP / cF1 / oF1 / Avg. mAP 依次为 11.56 / 8.90 / 23.55 / 15.94，12.49 / 3.66 / 20.49 / 14.72，12.88 / 3.66 / 20.58 / 16.49，12.60 / 3.03 / 21.13 / 15.65。原 69 组结果未改动。
+
 ## 2026-12-25 BoLD 训练和推理修正步长对照
 
 exp/bold-step-match 在 CPU 上复用 BoLD seed 1 的视觉、图文教师与七折折外特征。训练修正步长控制门控拟合时的输入，推理修正步长控制预测时的输入。原基准统一采用 0.003→0.009，另测 0.003→0.003 和 0.009→0.009。原始 B8-C6 已续跑完成，Validation 累计口径 Last mAP / cF1 / oF1 / Avg. mAP 为 22.90 / 17.89 / 27.96 / 27.40。原表 69 组、375 阶段均已核验，结果见 output/bold_all/seed1/results.csv。

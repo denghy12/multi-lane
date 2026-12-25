@@ -1,3 +1,7 @@
+## 2026-12-25 BoLD EmoGrowth 结果说明
+
+四种协议已完成，无需重复训练。报告时标明 EmoGrowth w/o VAD 和 Validation 选轮。末阶段四协议在固定 0.5 阈值下各自仅输出一种标签组合，每人依次有 9、3、3、2 个预测正类，概率向量仍随样本变化。原 EMOTIC 同配置末阶段依次有 2、1、1、1 种组合。保留原阈值和结果，若另做校准，应独立设计训练集内部选择和评估流程。
+
 ## 2026-12-25 BoLD 步长复核已完成
 
 原 B8-C6 和四套增量协议、Joint 的步长对照均已完成，无需重复排队。主表保留统一配置。报告步长时区分门控训练与推理，引用 output/bold_step_match/seed1/summary.csv 与 paired.csv，Joint 选参依据为 joint_train_cv.csv 和 joint_train_lock.json。按电影重采样反映同一模型在不同电影样本上的波动，不能代替多随机种子复验。BoLD 官方 Test 真值未公开，现有结果只报告 Validation。
