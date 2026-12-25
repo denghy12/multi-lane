@@ -1,3 +1,7 @@
+## 2026-12-25 EMOTIC Joint-26 两端 0.0015 补测
+
+EMOTIC Joint-26，seed 1，七折融合训练和推理都用 0.0015 的 Validation / Test mAP 为 52.2468 / 40.6504。只在推理时修正为 52.3474 / 40.6629。两者 Test 差值 −0.0124，按原图配对 95% 区间为 [−0.0759, +0.0522]。前者可作为训练和推理保持一致的方案。详见 codex/d9-vi-match 分支 docs/d9_vi_match_results.md。
+
 ## 2026-12-25 EMOTIC 融合训练步长与 Joint-26
 
 EMOTIC seed 1 已完成四种增量划分和 Joint-26 步长对照。增量推荐训练 0.003、推理 0.0045。Joint 以最终 mAP 选参推荐训练不修正、推理 0.0015，Validation 52.3474，Test 40.6629。固定阈值 0.5 的 F1 下降。详见 codex/d9-vi-match 分支 docs/d9_vi_match_results.md。

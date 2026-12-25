@@ -1,3 +1,7 @@
+## 2026-12-25 EMOTIC Joint-26 两端 0.0015 补测
+
+在 codex/d9-vi-match 的 47f038a 复用七折 train_0.0015 权重，先复核 Validation，再单独评估 Joint-26 Test。Test mAP 40.6504，cF1 14.5840，oF1 34.3859，图均 BCE 0.348880。补测发生在首轮三组 Test 之后，未改原选参记录，未重训。output/d9_vi_match/seed1/joint26_supplement 与 logs/d9_vi_match/seed1/joint26_0015.log 已同步到实验工作树并核验。
+
 ## 2026-12-25 EMOTIC 融合训练步长与 Joint-26
 
 在 codex/d9-vi-match 的 1105d21 上用 CPU 从七折特征重训 29 个融合门控，11 项测试、五组预检和旧预测回放通过。Joint-26 用 455 组 Validation 选参，原版、只改推理、同时改训练与推理的 Test mAP 为 39.9374、40.5270、40.6629。四种增量训练改 0.0045 后等权 Test 均值 35.1268 → 35.1218。服务器正常退出，日志、模型、验证指标和 Test 预测已同步至独立实验工作树，见 docs/d9_vi_match_results.md。
