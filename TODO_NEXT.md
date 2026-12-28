@@ -1,3 +1,7 @@
+## 2026-12-28 EMOTIC 顺序核查 · 评分口径
+
+继续在 CPU 逐协议审计，核对实际捕获与文本嵌入。未提交 GPU 任务。
+
 ## 2026-12-28 EMOTIC 随机类别顺序第一阶段
 
 服务器使用 ddp 环境、CUDA_VISIBLE_DEVICES 置空，先跑单元测试和 scripts.emotic.d9_order_audit，再核查读入端、文本映射和资源。第二阶段另行排队，A 无需重新训练。

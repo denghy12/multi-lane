@@ -141,6 +141,7 @@ def audit(protocol):
     from multi_lane.track_a.d9_joint_data import build_joint_source
     from scripts.emotic.d9_full_train_oof_eight_stage1 import load_partition
     from scripts.emotic.d9_full_train_oof_stage1 import write_identity
+    from scripts.emotic.d9_image_gate_extract import OriginalImages, group_key
     from scripts.emotic.d9_sample_training import image_key
     from scripts.emotic.d9_stack_protocol_train_partition import make_manifest
     from scripts.emotic.run_r1_frozen_cross_view import input_paths
@@ -150,15 +151,21 @@ def audit(protocol):
     require(list(native.classes) == canonical['names'], 'Unexpected label vocabulary')
     groups = np.array([image_key(p) for p in native.sample_ids])
     slots = np.array([assignment[p] for p in groups])
-    roster = Counter(groups)
-    val_test, rosters = {}, {}
+    val_test, rosters, context_counts = {}, {}, {}
     for split in ('train', 'val', 'test'):
         ids, targets = labels(split)
         faces, text = read_frozen(split)
-        require(set(ids) == set(faces) and len(ids) == len(faces), 'Frozen/annotated person mismatch')
+        # Pool every annotated box in the retained images, but score only labelled people.
+        images = sorted({group_key(p, split) for p in ids})
+        context = OriginalImages(input_paths(), split, np.array([], dtype=str), np.array([], dtype=bool),
+                                 False, original_ids=images)
+        require(set(ids) <= set(faces) == set(context.sample_ids), 'Wrong image context or scoring roster')
+        np.testing.assert_array_equal([faces[p] for p in context.sample_ids], context.face_reliable)
+        context_counts[split] = dict(boxes=len(faces), scored=len(ids), images=len(images))
         rosters[split] = digest(ids)
         if split == 'train':
             train_text, train_y = text, targets
+            roster = Counter(image_key(p) for p in context.sample_ids)
             np.testing.assert_array_equal(ids, native.sample_ids)
             np.testing.assert_array_equal([faces[p] for p in ids], native.face_reliable)
         else:
@@ -187,7 +194,7 @@ def audit(protocol):
         for split in val_test:
             require(stages[-1][split] == len(val_test[split]), 'Final roster changed')
         write_identity(path / 'audit.json', dict(status='PASS', fold_checks=len(folds), folds=folds,
-                       spec=spec, stages=stages, rosters=rosters, train_images=len(assignment),
+                       spec=spec, stages=stages, rosters=rosters, context=context_counts, train_images=len(assignment),
                        train_people=len(groups), val_people=len(val_test['val']), test_people=len(val_test['test']),
                        folds_sha256=sha(path / 'folds.json'), archive_sha256=SOURCE_SHA[protocol],
                        numpy=np.__version__, text_sha256=hashlib.sha256(train_text.tobytes()).hexdigest()))
