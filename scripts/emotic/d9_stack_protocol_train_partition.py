@@ -32,7 +32,7 @@ def smoke_images(image_ids, owners, folds, labels, reliable):
     return np.isin(owners, keep)
 
 
-def make_manifest(source, protocol, mode):
+def make_manifest(source, protocol, mode, *, assignment=None):
     sample_ids = np.asarray(source.sample_ids)
     images = np.array([image_key(person) for person in sample_ids])
     if len(np.unique(sample_ids)) != len(sample_ids):
@@ -47,10 +47,13 @@ def make_manifest(source, protocol, mode):
         y = np.array([[int(c in source.targets[i]) for c in columns] for i in rows])
         stages.append(SimpleNamespace(image_ids=u, inverse=torch.from_numpy(owners),
                                       targets=torch.from_numpy(y)))
-    first = stages[0]
-    assignment0 = balanced_origins(first.targets.numpy(), first.inverse.numpy(), len(first.image_ids), FOLDS)
-    frozen = [dict(fold=f, holdout_images=first.image_ids[assignment0 == f].tolist()) for f in range(FOLDS)]
-    assignment = balanced_extension(stages, dict(folds=frozen))
+    if assignment is None:
+        first = stages[0]
+        assignment0 = balanced_origins(first.targets.numpy(), first.inverse.numpy(), len(first.image_ids), FOLDS)
+        frozen = [dict(fold=f, holdout_images=first.image_ids[assignment0 == f].tolist()) for f in range(FOLDS)]
+        assignment = balanced_extension(stages, dict(folds=frozen))
+    elif set(assignment) != set(images) or set(assignment.values()) != set(range(FOLDS)):
+        raise ValueError('Expected the entire archived TRAIN image partition')
     tasks = {}
     folds = [dict(fold=f, cyclic_seen_fold=(f + 1) % FOLDS, holdout_images=[], task_holdouts={})
              for f in range(FOLDS)]

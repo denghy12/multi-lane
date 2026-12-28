@@ -29,6 +29,11 @@ def capture_path(out, split, task, fold=None):
 
 def checked_manifest(out, protocol):
     manifest = read(Path(out) / 'folds.json')
+    spec = manifest.get('class_order')
+    if spec:
+        from scripts.emotic.d9_class_order import locked
+        if tuple(spec['names']) != CLASS_ORDER or locked(spec)[0] != Path(out):
+            raise ValueError('Capture/fusion must use the audited class order')
     if (tuple(TASK_SIZES) != SCHEDULES[protocol] or tuple(manifest['task_sizes']) != tuple(TASK_SIZES)
             or manifest['n_folds'] != 7 or manifest['protocol'] != protocol or manifest['seed'] != 1 or manifest['mode'] not in ('smoke', 'formal')):
         raise ValueError(f'Mismatched partition or process schedule for {protocol}')

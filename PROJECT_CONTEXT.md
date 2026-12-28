@@ -1,3 +1,7 @@
+## 2026-12-28 EMOTIC 随机类别顺序第一阶段
+
+独立分支 exp/emotic-random-class-order 从 b6506a4 延续原七折视觉训练。仅 EMOTIC 完整方法，四种协议共用 PCG64 顺序 R1（101）及 R2（102），训练 seed 1。A 复核旧名单。每个协议固定其历史图像折号。输出独立于原实验。
+
 ## 2026-12-12 七折跨任务划分验证准备
 
 实验分支 exp/d9-seven-benchmark。EMOTIC B10-C4、B6-C5、B8-C6 逐一核对 benchmark 的类别顺序和任务边界。每组七折另加一套全量三路，seed 1，每任务30轮，原图跨任务锁折，每任务一个折外 B 门控。入口 python -m scripts.emotic.d9_seven_queue，先 smoke 后 formal，GPU0–3 每卡最多两路。日志和结果分别在 logs、output 下的 d9_seven_benchmark/seed1。待检查分折覆盖、训练历史、Validation 封存和 Test 最终及阶段平均 mAP。

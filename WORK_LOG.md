@@ -1,3 +1,7 @@
+## 2026-12-28 EMOTIC 随机类别顺序第一阶段
+
+增加顺序映射、训练和捕获入口校验、离线清单生成和七折及内层温度校准检查。历史 B5-C3 读取 d9_fold_count_eight，其他协议读取 d9_seven_benchmark。初查八卡繁忙，计划只在服务器 CPU 检查，未启动正式训练。
+
 ## 2026-12-12 七折跨任务划分验证准备
 
 实验分支 exp/d9-seven-benchmark。EMOTIC B10-C4、B6-C5、B8-C6 逐一核对 benchmark 的类别顺序和任务边界。每组七折另加一套全量三路，seed 1，每任务30轮，原图跨任务锁折，每任务一个折外 B 门控。入口 python -m scripts.emotic.d9_seven_queue，先 smoke 后 formal，GPU0–3 每卡最多两路。日志和结果分别在 logs、output 下的 d9_seven_benchmark/seed1。待检查分折覆盖、训练历史、Validation 封存和 Test 最终及阶段平均 mAP。

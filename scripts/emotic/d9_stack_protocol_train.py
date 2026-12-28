@@ -11,7 +11,7 @@ from multi_lane.track_a.d9_joint_data import build_joint_source
 from multi_lane.track_a.openai_clip_loader import sha256_file
 from multi_lane.track_a.r1_crossvit import restore_rng, rng_state
 from multi_lane.track_a.r1_crossvit_experiment import read, write
-from multi_lane.track_a.runner import TASK_SIZES, set_seed, task_indices
+from multi_lane.track_a.runner import CLASS_ORDER, TASK_SIZES, set_seed, task_indices
 from scripts.emotic import run_d9_relation_training as training
 from scripts.emotic.d9_equal_update_budget import check_epoch_budget
 from scripts.emotic.d9_full_train_oof_eight_stage1 import load_partition, task_population
@@ -154,6 +154,13 @@ def main():
     torch.use_deterministic_algorithms(True)
     inputs = input_paths()
     source = build_joint_source(inputs, 'train')
+    if args.action == 'train':
+        spec = read(args.root / 'folds.json').get('class_order')
+        if spec:
+            from scripts.emotic.d9_class_order import locked, relabel
+            if tuple(spec['names']) != CLASS_ORDER or locked(spec)[0] != args.root:
+                raise ValueError('Use d9_order_worker with the audited class order')
+            source = relabel(source, spec)
     directory = args.root if args.action == 'partition' else args.root / 'branches' / args.arm
     directory.mkdir(parents=True, exist_ok=True)
     with (directory / 'stage1.lock').open('a') as lock:
