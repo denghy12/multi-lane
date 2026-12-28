@@ -1,6 +1,6 @@
-## 2026-12-28 EMOTIC 第二阶段 · 正式队列预检
+## 2026-12-28 EMOTIC 第二阶段 · 八卡条件启动
 
-先执行 CPU 测试、预检，写入启动凭据后由观察器触发正式训练。实际运行状态读 output/emotic_order/phase2/status.json，GPU 空闲计时读 logs/emotic_order/phase2/idle.json。
+按用户指定的八卡连续空闲 15 分钟条件启用观察器，启动后复核首组进程和首次更新。第一阶段的 pending.json 为静态清单。实际运行状态读 output/emotic_order/phase2/status.json，空闲计时读 logs/emotic_order/phase2/idle.json。组级结果读 output/emotic_order/phase2/metrics.csv。
 
 ## 2026-12-28 EMOTIC 随机类别顺序第一阶段完成
 

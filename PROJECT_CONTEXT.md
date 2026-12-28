@@ -1,4 +1,4 @@
-## 2026-12-28 EMOTIC 第二阶段 · 正式队列预检
+## 2026-12-28 EMOTIC 第二阶段 · 八卡条件启动
 
 EMOTIC 随机顺序完整实验沿用 exp/emotic-random-class-order，入口 scripts.emotic.d9_order_idle 和 d9_order_phase2。启动前要求八卡持续同时空闲 900 秒。每组全量与七个留折各用一卡，B10-C4、B5-C3、B6-C5、B8-C6 分别按 R1 再 R2 运行。
 
