@@ -79,7 +79,10 @@ def main():
     ap.add_argument('protocol', choices=SIZES)
     ap.add_argument('tag', choices=('R1', 'R2'))
     ap.add_argument('phase', choices=('probe', 'prepare', 'fit', 'val', 'test'))
+    ap.add_argument('--task', type=int, help='Fit one disjoint reference task in a fresh CPU process')
     args = ap.parse_args()
+    if args.task is not None and (args.phase != 'fit' or args.task not in range(len(SIZES[args.protocol]))):
+        ap.error('--task requires fit and a valid zero-based task')
     pipeline, spec = configure(args.protocol, args.tag)
     probe(pipeline, spec)
     if args.phase == 'probe':
@@ -95,7 +98,7 @@ def main():
         run.prepare()
         run.evaluate('val', replay=True)
     elif args.phase == 'fit':
-        for t in run.tasks:
+        for t in (run.tasks if args.task is None else [args.task]):
             for fold in range(-1, 7):
                 pipeline.teacher.fit_part(('align', t, fold, False))
             run.fit_gate(t)
