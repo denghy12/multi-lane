@@ -2,7 +2,7 @@
 
 只对完整方法重新排列 26 个类别。R1 和 R2 由独立的 PCG64 随机数生成器产生，顺序种子分别为 101 和 102。四个协议共享同一对排列。训练种子保持 1，A 为原字母序对照。每个协议沿用原训练图像在七折中的归属，新的监督样本和文本索引由当前类名单计算。
 
-## 只运行第一阶段
+## CPU 核查
 
 在 Linux 服务器的独立工作树中使用 ddp 环境。下列命令不拟合模型。清单写入 output/emotic_order，单次核查约需 102 MiB 磁盘空间。若重复运行发现已有文件与预期清单不一致，先核对输入和代码版本，保留原目录。
 
@@ -24,6 +24,17 @@ for protocol in b10c4 b5c3 b6c5 b8c6; do
 done
 ```
 
+## 小样本单卡验证
+
+在上面的环境中另行运行。指定一张已空闲的卡。脚本检查两次，忙时直接退出。只跑 B10-C4 R1 外层折 0，三路视觉训练每阶段一轮，批大小 4。重新读取末阶段模型及训练状态，逐行核对历史分类头。输出在 output/emotic_order/smoke/R1/b10c4，保留独立检查点。此命令不运行正式训练或评估。
+
+```bash
+export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=7 CUBLAS_WORKSPACE_CONFIG=:4096:8
+python -u -m scripts.emotic.d9_order_smoke 2>&1 | tee "$log/smoke-$(git rev-parse --short HEAD).log"
+```
+
+2026-12-28，提交 eb7f971 的五个阶段共 99 次更新，无跳步与重试。批大小 4 的 PyTorch 分配峰值为 1,289.8 MiB，不能作为批大小 64 的正式显存预算。
+
 ## 输入和保护措施
 
 - 原图、标注、人物裁剪参数和人脸清单按 run_r1_frozen_cross_view.input_paths 读取。训练图的映射摘要与归档结果逐协议核对。B5-C3 来自 d9_fold_count_eight，其余三个来自 d9_seven_benchmark。原始 folds.json 的路径和校验值记录在 d9_class_order.py。
@@ -35,4 +46,4 @@ done
 
 stages.csv 的 task 从 1 计数。folds.csv 的 outer 和 inner 从 0 计数。每组 formal/folds.json 是留给原生训练入口的分组文件，目录名不表示已经训练。audit.json 包括折次统计、标签摘要及评估人员核对结果。清单中有原始数据集样本标识，只在实验机器和本地输出目录保存。
 
-pending.json 是未提交的任务清单。GPU 有资源时先验证一组小规模前向、反向和恢复路径，再分别安排 B10-C4、B5-C3、B6-C5、B8-C6 的 R1 和 R2。训练前另行确认资源与配置。每组需全量训练和七个补集训练，冻结新顺序自己的验证结果后再进行 Test 评估。末阶段按类别名核对 AP，阶段平均包括第一阶段。
+pending.json 是未提交的任务清单。第二阶段按 B10-C4、B5-C3、B6-C5、B8-C6 的顺序分别安排 R1 和 R2。每组需全量训练和七个补集训练，冻结新顺序自己的验证结果后再进行 Test 评估。末阶段按类别名核对 AP，阶段平均包括第一阶段。
