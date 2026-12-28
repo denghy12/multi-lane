@@ -73,6 +73,34 @@ def check_reader(spec, manifest):
     print('Capture labels verified', spec['protocol'], spec['order'], flush=True)
 
 
+def check_pixels(spec, out):
+    """Read actual training crops through the native LabelView, without a model."""
+    import torch
+    from multi_lane.track_a.d9_joint_data import build_joint_source
+    from multi_lane.track_a.runner import LabelView, set_seed, task_indices
+    from scripts.emotic.d9_full_train_oof_eight_stage1 import load_partition
+    from scripts.emotic.run_r1_frozen_cross_view import input_paths
+    require(os.environ.get('CUDA_VISIBLE_DEVICES') == '', 'CPU-only loader check')
+    set_seed(spec['train_seed'], tf32=True)
+    native = build_joint_source(input_paths(), 'train')
+    data = relabel(native, spec)
+    _, _, cohorts = load_partition(out / 'folds.json', 'formal', data)
+    for task, rows in zip(spec['tasks'], cohorts):
+        # One real crop and one absent/unreliable face per stage.
+        picked = [next(i for i in rows if bool(data.face_reliable[i]) == flag) for flag in (True, False)]
+        view = LabelView(data, picked, task_indices(task['task']), include_sample_id=True)
+        for j, i in enumerate(picked):
+            pixels, y, person = view[j]
+            require(person == native.sample_ids[i], 'Changed person ID')
+            np.testing.assert_array_equal(y.numpy(), [c in native.targets[i] for c in task['canonical_ids']])
+            require(bool(pixels['evidence_face_reliable']) == bool(native.face_reliable[i]) and
+                    bool(pixels['face_training_valid']) == bool(native.face_training_valid[i]), 'Wrong face mask')
+            for key in ('full', 'person', 'face', 'evidence_full', 'evidence_person', 'evidence_face'):
+                require(tuple(pixels[key].shape) == (3, 224, 224) and torch.isfinite(pixels[key]).all(),
+                        'Invalid training pixels: ' + key)
+    print('Training pixels verified', spec['protocol'], spec['order'], 2 * len(cohorts), flush=True)
+
+
 def coverage(y):
     require(len(y) > 0, 'Empty split')
     n = y.sum(0).astype(int)

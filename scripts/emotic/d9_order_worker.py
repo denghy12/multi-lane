@@ -24,11 +24,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('protocol', choices=SIZES)
     ap.add_argument('tag', choices=('R1', 'R2'))
-    ap.add_argument('action', choices=('check', 'train', 'io', 'fusion'))
+    ap.add_argument('action', choices=('check', 'pixels', 'train', 'io', 'fusion'))
     ap.add_argument('options', nargs=argparse.REMAINDER)
     args = ap.parse_args()
     spec = install(args.protocol, args.tag)
     out, manifest = locked(spec)
+    if args.action == 'pixels':
+        from scripts.emotic.d9_order_audit import check_pixels
+        check_pixels(spec, out)
+        return
     if args.action == 'check':
         from scripts.emotic.d9_order_audit import check_reader
         check_reader(spec, manifest)
