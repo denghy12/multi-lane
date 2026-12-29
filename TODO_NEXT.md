@@ -1,3 +1,7 @@
+## 2026-12-29 EMOTIC 同卡并行
+
+验证调度器并接入另外六卡。B6-C5 R2 进入原队列时提前运行 B8-C6 R1/R2。检查 logs/emotic_order/parallel 与 output/emotic_order 内各分支 progress.json。主控状态只记录自身子进程，不能单独用来判断已预训练的组。
+
 ## 2026-12-28 EMOTIC 第二阶段 · 八卡条件启动
 
 按用户指定的八卡连续空闲 15 分钟条件启用观察器，启动后复核首组进程和首次更新。第一阶段的 pending.json 为静态清单。实际运行状态读 output/emotic_order/phase2/status.json，空闲计时读 logs/emotic_order/phase2/idle.json。组级结果读 output/emotic_order/phase2/metrics.csv。
