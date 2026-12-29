@@ -1,6 +1,6 @@
 ## 2026-12-29 动态 GPU 调度
 
-exp/emotic-order-flexible 复用原训练工作树 cfa4567 的 Queue.one，训练、特征提取和测试采用共享 GPU 池，空闲设备优先，同等条件优先 4–7。只与经分支锁识别的本批训练共享设备。
+训练及评估固定在 exp/emotic-random-class-order 的 cfa4567，动态调度器来自 exp/emotic-order-flexible 的 cb3c27c。19:07 起由 tmux 会话 emotic_order_flexible 持有 queue.lock。按可用容量调度全部训练和特征提取，包括 Test。先选无其他计算进程的卡，同等条件优先 4–7。0–3 释放后自动参与。各组沿用原 Queue.one 的验证封存与 Test 校验顺序。
 
 ## 2026-12-29 EMOTIC 下午空卡调度
 

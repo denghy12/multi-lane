@@ -1,6 +1,6 @@
 ## 2026-12-29 动态 GPU 调度
 
-测试新调度器并验证五组已完成结果。切换只替换已暂停的空等调度进程，保留原生工作进程和检查点。检查后续三组指标和错误。
+勿重复提交任务。查看 logs/emotic_order/phase2/flexible.log 与 output/emotic_order/phase2/status.json。existing_or_pending 表示等待原训练分支锁，waiting_for_any_gpu 表示等待任一合适的设备。核对各分支 progress.json、队列 errors 及 metrics.csv 八行正式记录。旧 observer.log 的退出仅代表旧调度器退役。
 
 ## 2026-12-29 EMOTIC 下午空卡调度
 
