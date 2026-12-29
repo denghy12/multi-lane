@@ -1,3 +1,7 @@
+## 2026-12-29 EMOTIC 下午空卡调度
+
+15:11 核查 B10-C4、B5-C3 的 R1/R2 已完成。B6-C5 R1 的 fold4 在 11:47 切换 FP32 时出现显存不足，主队列于 14:43 从任务 2 第 22 轮恢复。15:13–15:14 已用原调度器的 start 在 GPU 4/6/7 启动后续三组各自的 fold3/5/6，日志见 logs/emotic_order/parallel/backfill_467.log。新增接续脚本及单元测试。
+
 ## 2026-12-29 EMOTIC 并行加速
 
 09:53 CST 核查共八组，B10-C4 R1/R2 完成。Val Last/Avg、Test Last/Avg 分别为 R1 48.37/54.52、37.77/43.18，R2 48.89/52.69、37.59/40.79。已核验验证封存和预测结果，逐阶段统计已同步至本地 output/emotic_order/phase2/B10-C4-order-results.csv。

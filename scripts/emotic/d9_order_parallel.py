@@ -117,23 +117,25 @@ def can_start(slot, free, clients, shm_free):
             free <= 24564 - 5500 * slot and shm_free >= 1536)
 
 
-def start(group, index):
+def start(group, index, device=None):
+    if device is None:
+        device = index
     arm = ARMS[index]
     protocol, tag = group.split('_')
     directory = DEST / group
     directory.mkdir(parents=True, exist_ok=True)
     log = directory / (arm + '.log')
-    cpus = '0-35,72-107' if index < 4 else '36-71,108-143'
+    cpus = '0-35,72-107' if device < 4 else '36-71,108-143'
     cmd = ['taskset', '-c', cpus, sys.executable, '-u', '-m', 'scripts.emotic.d9_order_worker',
            protocol, tag, 'train', '--arm', arm, '--workers', '2', '--prefetch', '3']
-    env = dict(os.environ, CUDA_DEVICE_ORDER='PCI_BUS_ID', CUDA_VISIBLE_DEVICES=str(index),
+    env = dict(os.environ, CUDA_DEVICE_ORDER='PCI_BUS_ID', CUDA_VISIBLE_DEVICES=str(device),
                CUBLAS_WORKSPACE_CONFIG=':4096:8', PYTHONDONTWRITEBYTECODE='1', PYTHONHASHSEED='1',
                OMP_NUM_THREADS='2', MKL_NUM_THREADS='2', OPENBLAS_NUM_THREADS='1')
     # Exclusive create also recognizes the initial manually staged pilot workers.
     with log.open('x') as stream:
         print(stamp(), cmd, file=stream, flush=True)
         proc = subprocess.Popen(cmd, env=env, stdout=stream, stderr=subprocess.STDOUT)
-    print(stamp(), 'START', group, arm, index, proc.pid, flush=True)
+    print(stamp(), 'START', group, arm, device, proc.pid, flush=True)
     return proc, log
 
 

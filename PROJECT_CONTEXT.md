@@ -1,3 +1,7 @@
+## 2026-12-29 EMOTIC 下午空卡调度
+
+EMOTIC 第二阶段仍固定 cfa4567，新建 exp/emotic-order-backfill 仅供主队列在 B6-C5 R1 时调用既有训练程序。后续 B6-C5 R2 和 B8-C6 R1/R2 仍使用已锁定的 24 个训练分支，主队列负责所有评估。
+
 ## 2026-12-29 EMOTIC 并行加速
 
 EMOTIC 第二阶段主队列于 02:02:08 达到八卡持续空闲 900 秒条件后启动。原训练分支 exp/emotic-random-class-order 保持 cfa4567，主会话 emotic_order_phase2 负责所有评估。独立分支 exp/emotic-order-parallel 的调度代码 43c897d 在 emotic_order_parallel 会话中运行。每卡最多并行三个不同协议或顺序的原生训练分支，保留原数据、七折划分、训练种子 1、每阶段 30 轮、batch 64 和 BF16。
