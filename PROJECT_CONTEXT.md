@@ -1,6 +1,6 @@
-## 2026-12-29 EMOTIC 同卡并行
+## 2026-12-29 EMOTIC 并行加速
 
-本分支 exp/emotic-order-parallel 从 cfa4567 创建。仅从独立工作树调用原 exp/emotic-random-class-order 的训练命令，原工作树保持不变。原生队列负责唯一的捕获、门控、Validation 封存、Test 与汇总。
+EMOTIC 第二阶段主队列于 02:02:08 达到八卡持续空闲 900 秒条件后启动。原训练分支 exp/emotic-random-class-order 保持 cfa4567，主会话 emotic_order_phase2 负责所有评估。独立分支 exp/emotic-order-parallel 的调度代码 43c897d 在 emotic_order_parallel 会话中运行。每卡最多并行三个不同协议或顺序的原生训练分支，保留原数据、七折划分、训练种子 1、每阶段 30 轮、batch 64 和 BF16。
 
 ## 2026-12-28 EMOTIC 第二阶段 · 八卡条件启动
 

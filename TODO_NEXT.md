@@ -1,6 +1,6 @@
-## 2026-12-29 EMOTIC 同卡并行
+## 2026-12-29 EMOTIC 并行加速
 
-验证调度器并接入另外六卡。B6-C5 R2 进入原队列时提前运行 B8-C6 R1/R2。检查 logs/emotic_order/parallel 与 output/emotic_order 内各分支 progress.json。主控状态只记录自身子进程，不能单独用来判断已预训练的组。
+勿重复启动，勿更新原训练工作树 HEAD。主队列进入 B6-C5 R2 后，调度器将在各卡满足显存、进程和共享内存条件时提前启动 B8-C6 R1/R2。主表中的 pending 可能包含提前训练的组，需同时核对服务器 logs/emotic_order/parallel/controller.log 与各 formal/branches/<分支>/progress.json。主队列读取原生完成标记并进行后处理及 Val/Test 评估。完成后同步剩余日志与结果，汇总三种顺序的逐协议差异。
 
 ## 2026-12-28 EMOTIC 第二阶段 · 八卡条件启动
 
