@@ -1,6 +1,6 @@
 ## 2026-12-29 GPU 5 前置训练
 
-GPU 5 的前置训练单独从 exp/emotic-random-class-order 的 cfa4567 创建 exp/emotic-order-yield，原工作树和模型参数不动。只有显式传入 --yield-to-branch 时才在每轮开始前检查优先分支。
+GPU 5 保留 B6-C5 R1 fold4 主进程，在独立分支 exp/emotic-order-yield 的 b9ce346 上启动 B6-C5 R2 和 B8-C6 R2 两个 fold4 前置进程。仅显式使用 --yield-to-branch 的进程在轮次之间检查让卡条件。主队列仍固定 cfa4567。
 
 ## 2026-12-28 EMOTIC 第二阶段 · 八卡条件启动
 
