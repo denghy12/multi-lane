@@ -1,3 +1,7 @@
+## 2026-12-29 动态 GPU 调度
+
+exp/emotic-order-flexible 复用原训练工作树 cfa4567 的 Queue.one，训练、特征提取和测试采用共享 GPU 池，空闲设备优先，同等条件优先 4–7。只与经分支锁识别的本批训练共享设备。
+
 ## 2026-12-29 EMOTIC 下午空卡调度
 
 主队列 exp/emotic-random-class-order 固定 cfa4567，原三路调度器继续运行。15:13–15:14 通过现有 start 在 GPU 4、6、7 各提前启动 B6-C5 R2、B8-C6 R1 和 B8-C6 R2 的对应分支。会话 emotic_order_backfill_467 管理这九个进程。独立分支 exp/emotic-order-backfill 的调度代码 18aafe0 自 15:22 起由 emotic_order_backfill 会话执行。保持原始模型、数据、超参数和全部评估流程。
