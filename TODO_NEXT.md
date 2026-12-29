@@ -1,3 +1,7 @@
+## 2026-12-29 GPU 5 前置训练
+
+先跑让卡逻辑测试。优先分支 B6-C5 R1 fold4 未持锁、已完成或最后阶段完成第 22 轮时，前置进程在下一轮开始前退出 85。标准主队列及接续调度器仍使用 cfa4567 原生入口恢复，前置日志独立存放，不生成正式调度占位文件。
+
 ## 2026-12-28 EMOTIC 第二阶段 · 八卡条件启动
 
 按用户指定的八卡连续空闲 15 分钟条件启用观察器，启动后复核首组进程和首次更新。第一阶段的 pending.json 为静态清单。实际运行状态读 output/emotic_order/phase2/status.json，空闲计时读 logs/emotic_order/phase2/idle.json。组级结果读 output/emotic_order/phase2/metrics.csv。

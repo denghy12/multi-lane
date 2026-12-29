@@ -38,6 +38,25 @@ def config_for(args, inputs, selected, manifest):
                 folds_sha256=sha256_file(manifest), equal_updates=dict(mode='match_full_epoch_size', tasks=budgets))
 
 
+def yield_due(anchor):
+    """Temporary training must vacate the device before the priority arm's IO."""
+    if anchor is None:
+        return False
+    if (anchor / 'training_complete.json').exists():
+        return True
+    with (anchor / 'stage1.lock').open('r') as stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            pass
+        else:
+            return True
+    cfg = read(anchor / 'config.json')
+    progress = read(anchor / 'progress.json')
+    # Eight short priority epochs cover one full long epoch plus shutdown time.
+    return (progress['task'] >= cfg['tasks'] - 1 and progress['epoch'] >= cfg['epochs'] - 8)
+
+
 def train(args, source, inputs):
     manifest = args.root / 'folds.json'
     partition, assignment, selected = load_partition(manifest, args.mode, source)
@@ -108,6 +127,11 @@ def train(args, source, inputs):
         print(f'{args.protocol}/{args.mode}/{args.arm} task={task} train_people={len(rows)} '
               f'epoch_people={budget["examples"]} epoch_updates={budget["updates"]}', flush=True)
         for epoch in range(len(history) + 1, config['epochs'] + 1):
+            if yield_due(args.yield_to_branch):
+                # The preceding epoch has an atomic recovery file, including RNG,
+                # optimizer and scheduler state. Do not signal arm completion.
+                print('YIELD before task', task, 'epoch', epoch, flush=True)
+                raise SystemExit(85)
             row = training.train_epoch(model, source, rows, task, epoch, config, primary, adapters, optimizer, {})
             check_epoch_budget(task, epoch, audit, optimizer, scheduler, row)
             history.append(row)
@@ -136,6 +160,7 @@ def main():
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--mode', choices=('smoke', 'formal'), required=True)
     parser.add_argument('--workers', type=int, default=2)
+    parser.add_argument('--yield-to-branch', type=Path)
     parser.add_argument('--prefetch', type=int, choices=(0, 3, 6), default=0)
     args = parser.parse_args()
     if args.prefetch:
